@@ -8,6 +8,7 @@ let P = null;
 let images = [];
 let stockBySize = {};
 let selectedSize = null;
+let chart = null;
 
 function totalStock() {
   return P.has_sizes
@@ -31,6 +32,10 @@ async function load() {
   images = (im.data || []).map(i => i.url);
   (sz.data || []).forEach(r => { stockBySize[r.size] = r.stock; });
   document.title = P.name + " | SOLIX";
+  if (P.size_chart_id && P.has_sizes) {
+    const c = await db.from("size_charts").select("name,entries").eq("id", P.size_chart_id).maybeSingle();
+    if (c.data && Array.isArray(c.data.entries) && c.data.entries.length) chart = c.data;
+  }
   render();
   track("view_item", { value: P.price, items: [{ id: P.id, name: P.name, price: Number(P.price), qty: 1 }] });
   loadSimilar();
@@ -47,7 +52,7 @@ function render() {
       ).join("")}</div>` : "";
 
   const sizeBlock = P.has_sizes ? `
-    <div class="label">Select size</div>
+    <div class="label label-row"><span>Select size</span>${chart ? `<button type="button" class="sc-link" id="sc-open">Size chart</button>` : ""}</div>
     <div class="sizes">
       ${SIZES.map(s => {
         const st = stockBySize[s] || 0;
@@ -90,8 +95,32 @@ function render() {
     };
   });
 
+  const scBtn = document.getElementById("sc-open");
+  if (scBtn) scBtn.onclick = openChart;
+
   document.getElementById("add").onclick = () => { if (addToCart()) showToast("Added to cart", true); };
   document.getElementById("buy").onclick = buyNow;
+}
+
+/* ---------- size chart pop-up ---------- */
+function openChart() {
+  if (!chart) return;
+  const cols = [["size", "Size"], ["height", "Height"], ["chest", "Chest"]]
+    .filter(([k]) => k === "size" || chart.entries.some(e => String(e[k] || "").trim()));
+  const el = document.createElement("div");
+  el.className = "sc-bg";
+  el.innerHTML = `
+    <div class="sc-box" role="dialog" aria-label="Size chart">
+      <div class="sc-head"><b>${esc(chart.name)}</b><button type="button" class="sc-x" aria-label="Close">&times;</button></div>
+      <div class="sc-scroll">
+        <table class="sc-tbl">
+          <tr>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr>
+          ${chart.entries.map(e => `<tr>${cols.map(([k]) => `<td>${esc(e[k] || "")}</td>`).join("")}</tr>`).join("")}
+        </table>
+      </div>
+    </div>`;
+  el.addEventListener("click", ev => { if (ev.target === el || ev.target.closest(".sc-x")) el.remove(); });
+  document.body.appendChild(el);
 }
 
 /* ---------- similar products ---------- */

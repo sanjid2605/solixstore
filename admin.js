@@ -47,6 +47,7 @@ function showApp() {
   $("app").classList.remove("hidden");
   if (started) return;
   started = true;
+  loadChartsList();
   loadProducts();
   loadOrders();
   db.channel("orders-live")
@@ -64,11 +65,12 @@ document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();
     if (b.dataset.tab === "banner") loadBanners();
+    if (b.dataset.tab === "charts") loadChartsTab();
   };
 });
 
@@ -99,7 +101,7 @@ async function loadProducts() {
       ? SIZES.map(s => s + ":" + (((p.product_sizes || []).find(x => x.size === s) || {}).stock || 0)).join("  ")
       : "No sizes";
     const chips = [...(p.tags || []).map(t => TAGS[t]).filter(Boolean), p.offer_id ? "In offer" : null]
-      .filter(Boolean).map(t => `<span class="chip">${esc(t)}</span>`).join("");
+      .filter(Boolean).concat(p.size_chart_id && chartName(p.size_chart_id) ? ["Chart: " + chartName(p.size_chart_id)] : []).map(t => `<span class="chip">${esc(t)}</span>`).join("");
     return `
       <div class="row">
         <input type="checkbox" data-sel="${p.id}" ${sel.has(p.id) ? "checked" : ""}>
@@ -167,25 +169,31 @@ $("sel-all").onchange = e => {
   });
 };
 
+/* original price is always required; the offer price is optional */
+function pricePair(origStr, offerStr) {
+  const orig = parseFloat(origStr);
+  if (isNaN(orig) || orig <= 0) return { error: "Enter the original price" };
+  if (String(offerStr).trim() === "") return { price: orig, original_price: null };
+  const offer = parseFloat(offerStr);
+  if (isNaN(offer) || offer < 0) return { error: "The offer price is not valid" };
+  if (offer >= orig) return { error: "The offer price must be lower than the original price" };
+  return { price: offer, original_price: orig };
+}
+
 async function bulkPrice(all) {
-  const price = parseFloat($("bulk-price").value);
-  if (isNaN(price) || price < 0) return toast("Enter the new price");
-  const patch = { price };
-  if ($("bulk-clear").checked) patch.original_price = null;
-  else if ($("bulk-old").value.trim() !== "") {
-    const o = parseFloat($("bulk-old").value);
-    if (isNaN(o) || o < 0) return toast("Original price is not valid");
-    patch.original_price = o;
-  }
+  const pp = pricePair($("bulk-old").value, $("bulk-price").value);
+  if (pp.error) return toast(pp.error);
+  const patch = { price: pp.price, original_price: pp.original_price };
+  const what = pp.original_price ? "original " + money(pp.original_price) + ", offer " + money(pp.price) : "price " + money(pp.price);
   const ids = [...sel];
 
   if (all) {
-    if (!confirm("Set the price of EVERY product to " + money(price) + "? This cannot be undone.")) return;
+    if (!confirm("Set EVERY product to " + what + "? This cannot be undone.")) return;
     const { error } = await db.from("products").update(patch).gte("price", 0);
     if (error) return toast("Update failed: " + error.message);
   } else {
     if (!ids.length) return toast("Tick some products first");
-    if (!confirm("Set the price of " + ids.length + " product(s) to " + money(price) + "?")) return;
+    if (!confirm("Set " + ids.length + " product(s) to " + what + "?")) return;
     for (let i = 0; i < ids.length; i += 100) {
       const { error } = await db.from("products").update(patch).in("id", ids.slice(i, i + 100));
       if (error) return toast("Update failed: " + error.message);
@@ -218,8 +226,10 @@ function openForm(p) {
   removed = [];
   $("m-title").textContent = p ? "Edit product" : "Add product";
   $("f-name").value = p ? p.name : "";
-  $("f-price").value = p ? p.price : "";
-  $("f-old").value = p && p.original_price ? p.original_price : "";
+  const hasOffer = !!(p && p.original_price && Number(p.original_price) > Number(p.price));
+  $("f-old").value = p ? (hasOffer ? p.original_price : p.price) : "";
+  $("f-price").value = hasOffer ? p.price : "";
+  $("f-chart").value = p && p.size_chart_id ? p.size_chart_id : "";
   $("f-weight").value = p && p.weight_grams ? p.weight_grams : 250;
   $("f-has").checked = p ? p.has_sizes : true;
   $("f-stock").value = p ? p.stock : 0;
@@ -287,9 +297,9 @@ async function removeFiles(urls) {
 /* ---------- save product ---------- */
 $("m-save").onclick = async () => {
   const name = $("f-name").value.trim();
-  const price = parseFloat($("f-price").value);
+  const pp = pricePair($("f-old").value, $("f-price").value);
   if (!name) return toast("Enter product name");
-  if (isNaN(price) || price < 0) return toast("Enter a valid price");
+  if (pp.error) return toast(pp.error);
   if (!imgs.length) return toast("Add at least one image");
 
   const has = $("f-has").checked;
@@ -299,8 +309,9 @@ $("m-save").onclick = async () => {
   if ($("f-tag-top").checked) tags.push("top");
 
   const row = {
-    name, price,
-    original_price: $("f-old").value ? parseFloat($("f-old").value) : null,
+    name, price: pp.price,
+    original_price: pp.original_price,
+    size_chart_id: $("f-chart").value || null,
     weight_grams: Math.max(1, parseInt($("f-weight").value) || 250),
     has_sizes: has,
     stock: has ? 0 : Math.max(0, parseInt($("f-stock").value) || 0),
@@ -538,6 +549,140 @@ $("s-monthly").onclick = e => {
   loadSales();
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
+
+/* ================= SIZE CHARTS ================= */
+let charts = [], chartRows = [], editingChart = null;
+
+function chartName(id) {
+  const c = charts.find(x => x.id === id);
+  return c ? c.name : "";
+}
+
+async function loadChartsList() {
+  const { data } = await db.from("size_charts").select("id,name,entries").order("name", { ascending: true });
+  charts = data || [];
+  ["f-chart", "bulk-chart"].forEach(id => {
+    const el = $(id);
+    const keep = el.value;
+    el.innerHTML = `<option value="">${id === "f-chart" ? "No size chart" : "Choose a size chart"}</option>` +
+      charts.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    el.value = charts.some(c => c.id === keep) ? keep : "";
+  });
+}
+
+async function loadChartsTab() {
+  await loadChartsList();
+  const p = await db.from("products").select("size_chart_id").not("size_chart_id", "is", null).limit(5000);
+  const counts = {};
+  (p.data || []).forEach(r => { counts[r.size_chart_id] = (counts[r.size_chart_id] || 0) + 1; });
+  $("cl-wrap").innerHTML = charts.length ? charts.map(c => `
+    <div class="ocard">
+      <b>${esc(c.name)}</b>
+      <div class="muted">${(c.entries || []).map(e => esc(e.size)).join(", ") || "No sizes"}</div>
+      <div class="muted">Used by ${counts[c.id] || 0} product(s)</div>
+      <div style="margin-top:8px">
+        <button class="mini" data-ca="edit" data-id="${c.id}">Edit</button>
+        <button class="mini danger" data-ca="del" data-id="${c.id}">Delete</button>
+      </div>
+    </div>`).join("") : `<p class="empty">No size charts yet. Press + New size chart.</p>`;
+}
+
+function renderChartRows() {
+  $("cm-rows").innerHTML = chartRows.map((r, i) => `
+    <div class="chart-row">
+      <input data-k="size" data-i="${i}" value="${esc(r.size)}" placeholder="M">
+      <input data-k="height" data-i="${i}" value="${esc(r.height)}" placeholder="5'6&quot; - 5'9&quot;">
+      <input data-k="chest" data-i="${i}" value="${esc(r.chest)}" placeholder="40 in">
+      <button type="button" class="mini danger" data-rm="${i}">x</button>
+    </div>`).join("");
+}
+
+function openChart(c) {
+  editingChart = c ? c.id : null;
+  $("cm-heading").textContent = c ? "Edit size chart" : "New size chart";
+  $("cm-name").value = c ? c.name : "";
+  chartRows = c && c.entries && c.entries.length
+    ? c.entries.map(e => ({ size: e.size || "", height: e.height || "", chest: e.chest || "" }))
+    : [{ size: "", height: "", chest: "" }];
+  renderChartRows();
+  $("cmodal").classList.remove("hidden");
+}
+
+$("c-new").onclick = () => openChart(null);
+$("cm-cancel").onclick = () => $("cmodal").classList.add("hidden");
+$("cm-add").onclick = () => { chartRows.push({ size: "", height: "", chest: "" }); renderChartRows(); };
+$("cm-quick").onclick = () => {
+  chartRows = chartRows.filter(r => r.size.trim() || r.height.trim() || r.chest.trim());
+  ["S", "M", "L", "XL", "XXL"].forEach(s => { if (!chartRows.some(r => r.size.trim().toUpperCase() === s)) chartRows.push({ size: s, height: "", chest: "" }); });
+  renderChartRows();
+};
+$("cm-rows").oninput = e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k;
+  if (i !== undefined && k && chartRows[i]) chartRows[i][k] = e.target.value;
+};
+$("cm-rows").onclick = e => {
+  const b = e.target.closest("button[data-rm]");
+  if (!b) return;
+  chartRows.splice(Number(b.dataset.rm), 1);
+  if (!chartRows.length) chartRows.push({ size: "", height: "", chest: "" });
+  renderChartRows();
+};
+
+$("cm-save").onclick = async () => {
+  const name = $("cm-name").value.trim();
+  if (!name) return toast("Enter the chart name");
+  const entries = chartRows
+    .map(r => ({ size: r.size.trim(), height: r.height.trim(), chest: r.chest.trim() }))
+    .filter(r => r.size);
+  if (!entries.length) return toast("Add at least one size");
+  const btn = $("cm-save");
+  btn.disabled = true;
+  const res = editingChart
+    ? await db.from("size_charts").update({ name, entries }).eq("id", editingChart)
+    : await db.from("size_charts").insert({ name, entries });
+  btn.disabled = false;
+  if (res.error) return toast("Save failed: " + res.error.message);
+  toast("Size chart saved", true);
+  $("cmodal").classList.add("hidden");
+  loadChartsTab();
+  loadProducts();
+};
+
+$("cl-wrap").onclick = async e => {
+  const b = e.target.closest("button[data-ca]");
+  if (!b) return;
+  const c = charts.find(x => x.id === b.dataset.id);
+  if (!c) return;
+  if (b.dataset.ca === "edit") openChart(c);
+  if (b.dataset.ca === "del") {
+    if (!confirm('Delete the size chart "' + c.name + '"? Products using it will have no chart.')) return;
+    const { error } = await db.from("size_charts").delete().eq("id", c.id);
+    if (error) return toast("Delete failed: " + error.message);
+    toast("Size chart deleted", true);
+    loadChartsTab();
+    loadProducts();
+  }
+};
+
+/* give (or take away) a size chart for the ticked products */
+async function bulkChart(remove) {
+  const ids = [...sel];
+  const chartId = $("bulk-chart").value;
+  if (!ids.length) return toast("Tick some products first");
+  if (!remove && !chartId) return toast("Choose a size chart first");
+  const msg = remove
+    ? "Remove the size chart from " + ids.length + " product(s)?"
+    : 'Give the chart "' + chartName(chartId) + '" to ' + ids.length + " product(s)?";
+  if (!confirm(msg)) return;
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await db.from("products").update({ size_chart_id: remove ? null : chartId }).in("id", ids.slice(i, i + 100));
+    if (error) return toast("Update failed: " + error.message);
+  }
+  toast(remove ? "Size chart removed" : "Size chart applied", true);
+  loadProducts();
+}
+$("bc-apply").onclick = () => bulkChart(false);
+$("bc-remove").onclick = () => bulkChart(true);
 
 /* ================= OFFERS (many offers) ================= */
 let offList = [], offProducts = [], offSel = new Set(), editingOffer = null;

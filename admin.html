@@ -66,6 +66,9 @@
     .bitem{display:grid;grid-template-columns:140px 1fr;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
     .bitem img{width:140px;height:79px;object-fit:cover;border-radius:8px;background:#222}
     .mini:disabled{opacity:.35;cursor:not-allowed}
+    .chart-head,.chart-row{display:grid;grid-template-columns:1fr 1.4fr 1fr 38px;gap:6px;align-items:center;margin-bottom:6px}
+    .chart-head{color:var(--muted);font-size:.8rem}
+    .chart-row input{padding:9px}
     .pick{max-height:360px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin-top:8px}
     .pick label{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);color:var(--text);font-size:.92rem}
   </style>
@@ -85,6 +88,7 @@
         <button class="tab active" data-tab="products">Products</button>
         <button class="tab" data-tab="orders">Orders <span class="cart-count hidden" id="order-badge">0</span></button>
         <button class="tab" data-tab="sales">Sales</button>
+        <button class="tab" data-tab="charts">Size charts</button>
         <button class="tab" data-tab="offer">Offers</button>
         <button class="tab" data-tab="banner">Banner</button>
         <button class="tab" id="logout">Logout</button>
@@ -101,14 +105,23 @@
         <details class="bulk">
           <summary>Set the same price for many products</summary>
           <div class="bulk-grid">
-            <input id="bulk-price" type="number" min="0" placeholder="New price">
-            <input id="bulk-old" type="number" min="0" placeholder="Original price (optional)">
-            <label class="check full"><input type="checkbox" id="bulk-clear"> Remove the original (struck) price</label>
+            <input id="bulk-old" type="number" min="0" placeholder="Original price (required)">
+            <input id="bulk-price" type="number" min="0" placeholder="Offer price (optional)">
             <button class="mini" id="bulk-sel">Apply to selected</button>
             <button class="mini danger" id="bulk-all">Apply to ALL products</button>
           </div>
           <label class="check"><input type="checkbox" id="sel-all"> Select all products shown below</label>
           <div class="hint">Tick the boxes on the left of the products first, then press "Apply to selected".</div>
+        </details>
+
+        <details class="bulk">
+          <summary>Set a size chart for many products</summary>
+          <div class="bulk-grid">
+            <select id="bulk-chart" class="full"><option value="">Choose a size chart</option></select>
+            <button class="mini" id="bc-apply">Apply to selected</button>
+            <button class="mini danger" id="bc-remove">Remove chart from selected</button>
+          </div>
+          <div class="hint">Tick the products first (the boxes on the left). This only changes the size chart, not the price.</div>
         </details>
 
         <div id="plist"></div>
@@ -129,6 +142,14 @@
         <h3 class="sec">All months</h3>
         <div id="s-monthly"></div>
         <div class="hint">Cancelled orders are not counted. Dates use Bangladesh time.</div>
+      </section>
+
+      <section id="tab-charts" class="hidden">
+        <div class="toolbar">
+          <button class="btn btn-primary" id="c-new">+ New size chart</button>
+        </div>
+        <div id="cl-wrap"></div>
+        <div class="hint">Make a chart once (size, height, chest), then give it to as many products as you like: choose it in the product form, or tick many products and use "Set a size chart for many products".</div>
       </section>
 
       <section id="tab-offer" class="hidden">
@@ -163,7 +184,7 @@
         <div id="b-list"></div>
       </section>
     </main>
-    <div class="hint" style="text-align:center;margin:26px 0 40px">Admin v5</div>
+    <div class="hint" style="text-align:center;margin:26px 0 40px">Admin v6</div>
   </div>
 
   <div id="modal" class="modal hidden">
@@ -171,9 +192,10 @@
       <h3 id="m-title">Add product</h3>
 
       <div class="field"><label>Product name</label><input id="f-name"></div>
-      <div class="field"><label>Offer price (selling price)</label><input id="f-price" type="number" min="0"></div>
-      <div class="field"><label>Original price (optional)</label><input id="f-old" type="number" min="0"></div>
+      <div class="field"><label>Original price (required)</label><input id="f-old" type="number" min="0"></div>
+      <div class="field"><label>Offer price (optional)</label><input id="f-price" type="number" min="0"><div class="hint">Leave empty if there is no offer. If you fill it, customers see the original price struck through.</div></div>
       <div class="field"><label>Weight of one piece (grams)</label><input id="f-weight" type="number" min="1" value="250"><div class="hint">Used to work out the delivery charge. A jersey is about 250.</div></div>
+      <div class="field"><label>Size chart</label><select id="f-chart"><option value="">No size chart</option></select></div>
 
       <div class="field"><label><input type="checkbox" id="f-has"> This product has sizes (S, M, L, XL, XXL)</label></div>
 
@@ -238,6 +260,25 @@
     </div>
   </div>
 
+  <div id="cmodal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="cm-heading">New size chart</h3>
+      <div class="field"><label>Chart name</label><input id="cm-name" placeholder="e.g. Jersey (men)"></div>
+      <div class="field">
+        <label>Sizes</label>
+        <div class="chart-head"><span>Size</span><span>Height</span><span>Chest</span><span></span></div>
+        <div id="cm-rows"></div>
+        <button class="mini" id="cm-add" type="button">+ Add row</button>
+        <button class="mini" id="cm-quick" type="button">Add S, M, L, XL, XXL</button>
+      </div>
+      <div class="hint">Write the numbers any way you like, for example Height: 5'4" - 5'7" and Chest: 38 in.</div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="cm-cancel">Cancel</button>
+        <button class="btn btn-primary" id="cm-save">Save size chart</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rmodal" class="modal hidden">
     <div class="modal-box">
       <h3 id="r-title">Restock</h3>
@@ -263,6 +304,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="admin.js?v=5"></script>
+  <script src="admin.js?v=6"></script>
 </body>
 </html>
