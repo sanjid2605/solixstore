@@ -8,6 +8,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="favicon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="layout.css?v=1">
   <style>
     input,select{width:100%;padding:11px;background:#1d1d29;color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit;color-scheme:dark}
     input[type=checkbox]{width:auto}
@@ -91,6 +92,7 @@
         <button class="tab" data-tab="charts">Size charts</button>
         <button class="tab" data-tab="offer">Offers</button>
         <button class="tab" data-tab="banner">Banner</button>
+        <button class="tab" data-tab="layout">Website layout</button>
         <button class="tab" id="logout">Logout</button>
       </div>
     </header>
@@ -183,8 +185,31 @@
         <div class="hint" style="margin-bottom:12px">One picture stays fixed. Two or more play as a slideshow (every 5 seconds). Best size: 1600 x 900 (wide, 16:9). Keep text in the middle.</div>
         <div id="b-list"></div>
       </section>
+      <section id="tab-layout" class="hidden">
+        <h2>Website layout</h2>
+        <p class="hint">Drag sections to reorder them, or use the arrow buttons on mobile. Empty sections remain hidden from customers.</p>
+        <div class="layout-editor">
+          <div>
+            <ol id="layout-list" class="layout-list"></ol>
+            <label class="layout-toggle"><input type="checkbox" id="layout-adaptive" checked> Automatic background colors</label>
+            <div class="layout-actions">
+              <button class="mini" id="layout-save" type="button">Save draft</button>
+              <button class="mini" id="layout-reset" type="button">Reset layout</button>
+              <button class="btn btn-primary" id="layout-publish" type="button" disabled>Publish layout</button>
+            </div>
+            <p class="hint" id="layout-status" role="status" aria-live="polite">Open editor to load layout.</p>
+          </div>
+          <div class="layout-preview-wrap">
+            <div class="layout-actions">
+              <button class="mini" id="layout-desktop" type="button" aria-pressed="true">Desktop</button>
+              <button class="mini" id="layout-mobile" type="button" aria-pressed="false">Mobile</button>
+            </div>
+            <iframe id="layout-preview" title="Read-only storefront layout preview" sandbox="allow-scripts allow-same-origin" referrerpolicy="same-origin"></iframe>
+          </div>
+        </div>
+      </section>
     </main>
-    <div class="hint" style="text-align:center;margin:26px 0 40px">Admin v6</div>
+    <div class="hint" style="text-align:center;margin:26px 0 40px">Admin v7</div>
   </div>
 
   <div id="modal" class="modal hidden">
@@ -304,6 +329,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="admin.js?v=6"></script>
+  <script src="admin.js?v=7"></script>
+  <script src="layout.js?v=1"></script>
 </body>
 </html>
