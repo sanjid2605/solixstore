@@ -1,5 +1,17 @@
 const C = window.SOLIX_CONFIG;
-const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+const productionAdmin = ["https://solixbd.me","https://www.solixbd.me","https://solixstore.pages.dev"].includes(location.origin);
+// Preview has the full admin interface; block accidental live writes from this client.
+function previewFetch(input, init) {
+  const url = new URL(typeof input === "string" ? input : input.url || String(input), location.href);
+  const method = String(init?.method || input?.method || "GET").toUpperCase();
+  const write = !["GET","HEAD","OPTIONS"].includes(method);
+  const allowed = url.pathname.startsWith("/auth/v1/") || url.pathname === "/rest/v1/rpc/is_store_admin";
+  if (!productionAdmin && url.origin === new URL(C.SUPABASE_URL).origin && write && !allowed) {
+    return Promise.resolve(new Response(JSON.stringify({message:"Preview only: changes are not saved to live data.",error:"Preview only"}),{status:403,headers:{"Content-Type":"application/json"}}));
+  }
+  return window.fetch(input, init);
+}
+const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {global:{fetch:previewFetch}});
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const TAGS = { featured: "Featured", new: "New arrival", top: "Top selling" };
 const $ = id => document.getElementById(id);
@@ -16,6 +28,23 @@ function toast(msg, ok) {
   setTimeout(() => t.remove(), 3500);
 }
 
+// Allow opening and editing forms locally, but intercept all persistent actions in preview.
+if (!productionAdmin) {
+  const writeButtons = new Set(["bulk-sel","bulk-all","bc-apply","bc-remove","m-save","r-save","cm-save","oc-save","b-size-save","layout-publish"]);
+  document.addEventListener("click", e => {
+    const button=e.target.closest("button");
+    if(!button)return;
+    if(writeButtons.has(button.id) || ["out","del"].includes(button.dataset.a) ||
+      button.hasAttribute("data-oid") || button.dataset.ca==="del" || button.dataset.oa==="del" || button.hasAttribute("data-ba")) {
+      e.preventDefault();e.stopImmediatePropagation();
+      toast("Preview only — use the live Admin Panel to save actual changes.");
+    }
+  },true);
+  document.addEventListener("change",e=>{
+    if(e.target.id==="b-files"){e.stopImmediatePropagation();e.target.value="";toast("Banner uploads are disabled in preview.");}
+  },true);
+}
+
 function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -27,7 +56,6 @@ function beep() {
 }
 
 /* ================= AUTH ================= */
-const productionAdmin = ["https://solixbd.me","https://www.solixbd.me"].includes(location.origin);
 async function authorizeAdmin() {
   const {data,error} = await db.rpc("is_store_admin");
   if (!error && data === true) { showApp(); return; }
@@ -60,20 +88,11 @@ function showApp() {
   $("app").classList.remove("hidden");
   if (started) return;
   started = true;
-  if (!productionAdmin) {
-    // Preview uses production data for display, never expose editing tabs.
-    document.querySelectorAll(".tab[data-tab]").forEach(tab=>{
-      if(tab.dataset.tab!=="layout"){tab.disabled=true;tab.classList.add("hidden");}
-    });
-    // Wait for layout.js DOMContentLoaded handlers if login session is restored early.
-    const openLayout=()=>document.querySelector('[data-tab="layout"]').click();
-    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>queueMicrotask(openLayout),{once:true});
-    else setTimeout(openLayout,0);
-    return;
-  }
+  if (!productionAdmin) $("preview-admin-note").classList.remove("hidden");
   loadChartsList();
   loadProducts();
   loadOrders();
+  if (!productionAdmin) return;
   db.channel("orders-live")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, () => {
       newCount++;
