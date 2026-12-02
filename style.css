@@ -165,3 +165,10 @@ html{scroll-behavior:smooth}
 .head-search input::placeholder{color:#a0a0b0}
 .head-search input:focus{border-color:rgba(255,255,255,.7);box-shadow:0 0 22px rgba(255,255,255,.14)}
 @media(max-width:640px){.head-search{margin:0 4px}.head-search input{padding:10px 14px;font-size:.9rem}}
+
+/* Mobile reliability: content must remain visible even if a scroll observer stalls. */
+@media(max-width: 768px), (pointer: coarse) {
+  .reveal,.reveal.in,.reveal.in.settled {opacity:1;transform:none;transition-delay:0s!important;will-change:auto}
+  .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card,.card-body,.head-search{min-width:0}
+}
