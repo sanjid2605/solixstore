@@ -133,7 +133,26 @@
       list.replaceChildren();
       draft.order.forEach((key,i)=>{
         const row=document.createElement("li");row.dataset.key=key;row.draggable=true;
-        const name=document.createElement("span");name.textContent="⋮⋮  "+LABEL[key];row.append(name);
+        const handle=document.createElement("span");handle.className="layout-grip";handle.textContent="⋮⋮";handle.setAttribute("aria-hidden","true");row.append(handle);
+        const name=document.createElement("span");name.textContent=LABEL[key];row.append(name);
+        // Touch and pen drag: the grip suppresses page scroll only while dragging.
+        handle.onpointerdown=e=>{
+          if(e.pointerType==="mouse")return;
+          e.preventDefault();handle.setPointerCapture(e.pointerId);drag=key;row.classList.add("dragging");
+        };
+        handle.onpointermove=e=>{
+          if(drag!==key||!handle.hasPointerCapture(e.pointerId))return;
+          list.querySelectorAll(".drop-target").forEach(el=>el.classList.remove("drop-target"));
+          const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("li[data-key]");
+          if(target&&list.contains(target))target.classList.add("drop-target");
+        };
+        handle.onpointerup=e=>{
+          if(!handle.hasPointerCapture(e.pointerId))return;
+          const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("li[data-key]");
+          const from=draft.order.indexOf(key),to=target&&list.contains(target)?draft.order.indexOf(target.dataset.key):-1;
+          drag=null;if(from>=0&&to>=0){const [item]=draft.order.splice(from,1);draft.order.splice(to,0,item);}render();
+        };
+        handle.onpointercancel=()=>{drag=null;render();};
         for(const [direction,label] of [[-1,"↑"],[1,"↓"]]){
           const button=document.createElement("button");button.type="button";button.className="mini";button.textContent=label;
           button.setAttribute("aria-label","Move "+LABEL[key]+(direction<0?" up":" down"));
@@ -167,8 +186,20 @@
     frame.addEventListener("load",previewDraft);
     document.querySelector('[data-tab="layout"]').addEventListener("click",load);
     toggle.onchange=()=>{draft.adaptive=toggle.checked;previewDraft();};
-    by("layout-desktop").onclick=()=>{frame.classList.remove("mobile");by("layout-desktop").setAttribute("aria-pressed","true");by("layout-mobile").setAttribute("aria-pressed","false");};
-    by("layout-mobile").onclick=()=>{frame.classList.add("mobile");by("layout-desktop").setAttribute("aria-pressed","false");by("layout-mobile").setAttribute("aria-pressed","true");};
+    const stage=frame.parentElement;
+    function sizePreview(){
+      const width=frame.classList.contains("mobile")?390:1100, height=760;
+      if(!stage.clientWidth)return;
+      const scale=Math.min(1,stage.clientWidth/width);
+      frame.style.width=width+"px";frame.style.height=height+"px";
+      frame.style.transform="scale("+scale+")";
+      stage.style.height=Math.ceil(height*scale)+"px";
+    }
+    if("ResizeObserver" in window)new ResizeObserver(sizePreview).observe(stage);
+    else addEventListener("resize",sizePreview);
+    document.querySelector('[data-tab="layout"]').addEventListener("click",sizePreview);
+    by("layout-desktop").onclick=()=>{frame.classList.remove("mobile");by("layout-desktop").setAttribute("aria-pressed","true");by("layout-mobile").setAttribute("aria-pressed","false");sizePreview();};
+    by("layout-mobile").onclick=()=>{frame.classList.add("mobile");by("layout-desktop").setAttribute("aria-pressed","false");by("layout-mobile").setAttribute("aria-pressed","true");sizePreview();};
     by("layout-save").onclick=()=>{if(!loaded)return;try{localStorage.setItem(LOCAL,JSON.stringify(draft));say("Draft saved on this browser. Live layout unchanged.");}catch{say("Could not save draft in this browser.");}};
     by("layout-reset").onclick=()=>{if(!loaded)return;draft=copyDefault();render();say("Default layout restored in preview only. Save or publish to keep it.");};
     publish.onclick=async()=>{
