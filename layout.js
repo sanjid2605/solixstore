@@ -172,24 +172,29 @@
     async function load(){
       if(loaded||loading)return;loading=true;say("Loading layout…");
       try {
-        const current=await readPublished();
+        let current=copyDefault(),readError=false;
+        try { current=await readPublished(); } catch(e) { readError=true; }
         let local=null;try{local=localStorage.getItem(LOCAL);}catch{}
         draft=local?normalize(local):current;loaded=true;
+        if(matchMedia("(max-width:700px)").matches){
+          frame.classList.add("mobile");by("layout-desktop").setAttribute("aria-pressed","false");by("layout-mobile").setAttribute("aria-pressed","true");
+        }
         frame.src="index.html?layout-preview=1";
-        render();say(local?"Saved draft loaded.":"Published layout loaded.");
-        publish.disabled=!canPublish;
+        render();sizePreview();
+        say(readError?"Published settings unavailable. Showing default preview.":local?"Saved draft loaded.":"Published layout loaded.");
+        publish.disabled=!canPublish||readError;
         if(!canPublish)say("Development preview: publishing is disabled; save drafts locally.");
       }catch(e){say("Could not load layout: "+e.message);}
       finally{loading=false;}
     }
     window.addEventListener("message",e=>{if(e.origin===origin&&e.source===frame.contentWindow&&e.data?.type==="solix-layout-ready")previewDraft();});
-    frame.addEventListener("load",previewDraft);
+    frame.addEventListener("load",()=>{sizePreview();previewDraft();});
     document.querySelector('[data-tab="layout"]').addEventListener("click",load);
     toggle.onchange=()=>{draft.adaptive=toggle.checked;previewDraft();};
     const stage=frame.parentElement;
     function sizePreview(){
-      const width=frame.classList.contains("mobile")?390:1100, height=760;
       if(!stage.clientWidth)return;
+      const width=frame.classList.contains("mobile")?Math.min(390,stage.clientWidth):1100, height=760;
       const scale=Math.min(1,stage.clientWidth/width);
       frame.style.width=width+"px";frame.style.height=height+"px";
       frame.style.transform="scale("+scale+")";
