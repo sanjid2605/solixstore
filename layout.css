@@ -27,3 +27,16 @@ body.adaptive-shop .adaptive-layer{display:block}
 .layout-list li.dragging{opacity:.6}
 .layout-preview-stage{position:relative;width:100%;height:400px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#0a0a10}
 #layout-preview,#layout-preview.mobile{display:block;position:absolute;left:0;top:0;max-width:none;margin:0;transform-origin:top left;border:0;border-radius:0}
+
+/* Mobile-first admin navigation and reliable iframe sizing. */
+@media(max-width:700px){
+  #app .site-header{flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px}
+  #app .tabs-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;justify-content:stretch}
+  #app .tabs-wrap .tab{min-width:0;font-size:.78rem;padding:8px 3px;overflow-wrap:anywhere;white-space:normal;line-height:1.25}
+  #app .row{grid-template-columns:22px 44px minmax(0,1fr);gap:6px;padding:8px}
+  #app .row .btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px}
+  #app .toolbar{flex-wrap:wrap}
+  #app .layout-editor>div{min-width:0}
+  #layout-preview{min-width:0}
+  .layout-preview-stage{height:600px;min-height:220px}
+}
