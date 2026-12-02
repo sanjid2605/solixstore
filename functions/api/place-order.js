@@ -3,6 +3,10 @@ import { pathao, json, getPricing, sb, cartWeightKg } from "../_lib/pathao.js";
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 
 export async function onRequestPost({ request, env }) {
+  // Preview deployments must never create real orders or courier bookings.
+  if (!["solixbd.me", "www.solixbd.me", "solixstore.pages.dev"].includes(new URL(request.url).hostname)) {
+    return json({ error: "Orders are disabled on development previews." }, 403);
+  }
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
 

@@ -1,5 +1,17 @@
 const C = window.SOLIX_CONFIG;
-const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+const productionAdmin = ["https://solixbd.me","https://www.solixbd.me","https://solixstore.pages.dev"].includes(location.origin);
+// Preview has the full admin interface; block accidental live writes from this client.
+function previewFetch(input, init) {
+  const url = new URL(typeof input === "string" ? input : input.url || String(input), location.href);
+  const method = String(init?.method || input?.method || "GET").toUpperCase();
+  const write = !["GET","HEAD","OPTIONS"].includes(method);
+  const allowed = url.pathname.startsWith("/auth/v1/") || url.pathname === "/rest/v1/rpc/is_store_admin";
+  if (!productionAdmin && url.origin === new URL(C.SUPABASE_URL).origin && write && !allowed) {
+    return Promise.resolve(new Response(JSON.stringify({message:"Preview only: changes are not saved to live data.",error:"Preview only"}),{status:403,headers:{"Content-Type":"application/json"}}));
+  }
+  return window.fetch(input, init);
+}
+const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {global:{fetch:previewFetch}});
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const TAGS = { featured: "Featured", new: "New arrival", top: "Top selling" };
 const $ = id => document.getElementById(id);
@@ -16,6 +28,23 @@ function toast(msg, ok) {
   setTimeout(() => t.remove(), 3500);
 }
 
+// Allow opening and editing forms locally, but intercept all persistent actions in preview.
+if (!productionAdmin) {
+  const writeButtons = new Set(["bulk-sel","bulk-all","bc-apply","bc-remove","m-save","r-save","cm-save","oc-save","b-size-save","layout-publish"]);
+  document.addEventListener("click", e => {
+    const button=e.target.closest("button");
+    if(!button)return;
+    if(writeButtons.has(button.id) || ["out","del"].includes(button.dataset.a) ||
+      button.hasAttribute("data-oid") || button.dataset.ca==="del" || button.dataset.oa==="del" || button.hasAttribute("data-ba")) {
+      e.preventDefault();e.stopImmediatePropagation();
+      toast("Preview only — use the live Admin Panel to save actual changes.");
+    }
+  },true);
+  document.addEventListener("change",e=>{
+    if(e.target.id==="b-files"){e.stopImmediatePropagation();e.target.value="";toast("Banner uploads are disabled in preview.");}
+  },true);
+}
+
 function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -27,15 +56,27 @@ function beep() {
 }
 
 /* ================= AUTH ================= */
+async function authorizeAdmin() {
+  const {data,error} = await db.rpc("is_store_admin");
+  if (!error && data === true) { showApp(); return; }
+  await db.auth.signOut();
+  $("login").classList.remove("hidden");
+  $("app").classList.add("hidden");
+  toast(error ? "Could not verify admin access. Try again." : "This account is not an authorized store admin.");
+}
 async function init() {
   const { data } = await db.auth.getSession();
-  if (data.session) showApp();
+  if (data.session) await authorizeAdmin();
   else { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); }
 }
 $("login-btn").onclick = async () => {
-  const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
-  if (error) return toast("Login failed: " + error.message);
-  showApp();
+  const button=$("login-btn");button.disabled=true;
+  try {
+    const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    if (error) return toast("Login failed: " + error.message);
+    await authorizeAdmin();
+  } catch(e) {toast("Login could not be completed. Try again.");}
+  finally {button.disabled=false;}
 };
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("login-btn").click(); });
 $("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
@@ -47,9 +88,11 @@ function showApp() {
   $("app").classList.remove("hidden");
   if (started) return;
   started = true;
+  if (!productionAdmin) $("preview-admin-note").classList.remove("hidden");
   loadChartsList();
   loadProducts();
   loadOrders();
+  if (!productionAdmin) return;
   db.channel("orders-live")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, () => {
       newCount++;
@@ -65,7 +108,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner", "charts"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts", "layout"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();

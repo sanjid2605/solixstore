@@ -4,7 +4,7 @@ let q = "";
 let reqId = 0;
 let offerLive = false;
 let heroReady = false;
-let sectionsReady = false;
+
 let cdTimer = null;
 let heroTimer = null;
 
@@ -12,7 +12,7 @@ const grid = document.getElementById("grid");
 const pager = document.getElementById("pager");
 const heroBox = document.getElementById("hero");
 const offersBox = document.getElementById("offers");
-const sectionsBox = document.getElementById("sections");
+const sectionSlots = ["featured", "new", "top"].map(key => document.getElementById("section-" + key));
 const allTitle = document.getElementById("all-title");
 
 /* add ?debug to the address to see what the page loaded: solixbd.me/?debug */
@@ -52,7 +52,7 @@ function updateTop() {
   const show = q === "";
   heroBox.classList.toggle("hidden", !(show && heroReady));
   offersBox.classList.toggle("hidden", !(show && offerLive));
-  sectionsBox.classList.toggle("hidden", !(show && sectionsReady));
+  sectionSlots.forEach(el => el.classList.toggle("hidden", !show || !el.children.length));
   allTitle.textContent = show ? "All Products" : "Search Results";
 }
 
@@ -135,17 +135,11 @@ async function loadSections() {
     const fi = f.data || [], ti = t.data || [], ni = n.data || [];
     dbg("featured " + fi.length + ", top " + ti.length + ", new " + ni.length);
 
-    const html = [
-      fi.length ? sectionHtml("", "featured", fi) : "",
-      ni.length ? sectionHtml("New Arrivals", "new", ni) : "",
-      ti.length ? sectionHtml("Top Selling", "top", ti) : ""
-    ].join("");
-    if (!html) return;
-
-    sectionsBox.innerHTML = html;
-    sectionsReady = true;
+    sectionSlots[0].innerHTML = fi.length ? sectionHtml("", "featured", fi) : "";
+    sectionSlots[1].innerHTML = ni.length ? sectionHtml("New Arrivals", "new", ni) : "";
+    sectionSlots[2].innerHTML = ti.length ? sectionHtml("Top Selling", "top", ti) : "";
     updateTop();
-    const row = sectionsBox.querySelector('[data-key="featured"] .sec-row');
+    const row = sectionSlots[0].querySelector(".sec-row");
     if (row) autoSlide(row, 3000);
   } catch (e) { dbg("sections crash: " + e.message); }
 }

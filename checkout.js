@@ -67,6 +67,10 @@ function init() {
     <button class="btn btn-primary" id="place" style="width:100%;margin-top:16px">Place Order</button>`;
 
   renderTotals();
+  if (!["solixbd.me","www.solixbd.me","solixstore.pages.dev"].includes(location.hostname)) {
+    const button=$("place");button.disabled=true;button.textContent="Preview only — orders disabled";
+    return;
+  }
   track("begin_checkout", { value: subtotal(), items: items.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })) });
 
   const city = $("c-city"), zone = $("c-zone"), area = $("c-area");

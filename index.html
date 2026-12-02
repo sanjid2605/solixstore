@@ -12,24 +12,30 @@
   <meta property="og:url" content="https://solixbd.me/">
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="favicon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=mobile2">
   <link rel="stylesheet" href="extra.css?v=4">
+  <link rel="stylesheet" href="layout.css?v=2">
 </head>
 <body>
   <div id="header"></div>
-  <main class="container">
-    <div id="offers" class="hidden"></div>
-    <div id="hero" class="hero hidden"></div>
-    <div id="sections" class="hidden"></div>
-    <h2 class="sec-title" id="all-title">All Products</h2>
-    <div id="grid" class="grid"></div>
-    <div id="pager" class="pager"></div>
+  <main class="container" data-layout-main>
+    <div id="hero" class="hero hidden" data-layout-slot="banner"></div>
+    <div id="offers" class="hidden" data-layout-slot="offers"></div>
+    <div id="section-featured" class="hidden" data-layout-slot="featured"></div>
+    <div id="section-new" class="hidden" data-layout-slot="new"></div>
+    <div id="section-top" class="hidden" data-layout-slot="top"></div>
+    <section data-layout-slot="all">
+      <h2 class="sec-title" id="all-title">All Products</h2>
+      <div id="grid" class="grid"></div>
+      <div id="pager" class="pager"></div>
+    </section>
   </main>
   <div id="footer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="common.js"></script>
-  <script src="shop.js?v=5"></script>
+  <script src="shop.js?v=6"></script>
+  <script src="layout.js?v=2"></script>
 </body>
 </html>
