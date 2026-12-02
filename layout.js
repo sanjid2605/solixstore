@@ -193,6 +193,7 @@
       const scale=Math.min(1,stage.clientWidth/width);
       frame.style.width=width+"px";frame.style.height=height+"px";
       frame.style.transform="scale("+scale+")";
+      frame.style.left=Math.max(0,(stage.clientWidth-width*scale)/2)+"px";
       stage.style.height=Math.ceil(height*scale)+"px";
     }
     if("ResizeObserver" in window)new ResizeObserver(sizePreview).observe(stage);
