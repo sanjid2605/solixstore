@@ -27,15 +27,28 @@ function beep() {
 }
 
 /* ================= AUTH ================= */
+const productionAdmin = ["https://solixbd.me","https://www.solixbd.me"].includes(location.origin);
+async function authorizeAdmin() {
+  const {data,error} = await db.rpc("is_store_admin");
+  if (!error && data === true) { showApp(); return; }
+  await db.auth.signOut();
+  $("login").classList.remove("hidden");
+  $("app").classList.add("hidden");
+  toast(error ? "Could not verify admin access. Try again." : "This account is not an authorized store admin.");
+}
 async function init() {
   const { data } = await db.auth.getSession();
-  if (data.session) showApp();
+  if (data.session) await authorizeAdmin();
   else { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); }
 }
 $("login-btn").onclick = async () => {
-  const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
-  if (error) return toast("Login failed: " + error.message);
-  showApp();
+  const button=$("login-btn");button.disabled=true;
+  try {
+    const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    if (error) return toast("Login failed: " + error.message);
+    await authorizeAdmin();
+  } catch(e) {toast("Login could not be completed. Try again.");}
+  finally {button.disabled=false;}
 };
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("login-btn").click(); });
 $("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
@@ -47,6 +60,17 @@ function showApp() {
   $("app").classList.remove("hidden");
   if (started) return;
   started = true;
+  if (!productionAdmin) {
+    // Preview uses production data for display, never expose editing tabs.
+    document.querySelectorAll(".tab[data-tab]").forEach(tab=>{
+      if(tab.dataset.tab!=="layout"){tab.disabled=true;tab.classList.add("hidden");}
+    });
+    // Wait for layout.js DOMContentLoaded handlers if login session is restored early.
+    const openLayout=()=>document.querySelector('[data-tab="layout"]').click();
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>queueMicrotask(openLayout),{once:true});
+    else setTimeout(openLayout,0);
+    return;
+  }
   loadChartsList();
   loadProducts();
   loadOrders();
