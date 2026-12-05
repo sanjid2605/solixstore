@@ -90,6 +90,7 @@
         <button class="tab" data-tab="orders">Orders <span class="cart-count hidden" id="order-badge">0</span></button>
         <button class="tab" data-tab="sales">Sales</button>
         <button class="tab" data-tab="charts">Size charts</button>
+        <button class="tab" data-tab="coupons">Coupons</button>
         <button class="tab" data-tab="offer">Offers</button>
         <button class="tab" data-tab="banner">Banner</button>
         <button class="tab" data-tab="layout">Website layout</button>
@@ -185,6 +186,18 @@
         <button class="btn btn-primary" id="b-size-save" style="width:100%;margin:12px 0 16px">Save banner size</button>
         <div class="hint" style="margin-bottom:12px">One picture stays fixed. Two or more play as a slideshow (every 5 seconds). Best size: 1600 x 900 (wide, 16:9). Keep text in the middle.</div>
         <div id="b-list"></div>
+      </section>
+      <section id="tab-coupons" class="hidden">
+        <h2>Coupon codes</h2><button class="btn btn-primary" id="coupon-new">+ Add new coupon</button>
+        <div id="coupon-list"></div>
+        <div id="coupon-editor" class="box hidden" style="margin-top:20px">
+          <h3 id="coupon-heading">New coupon</h3>
+          <div class="field"><label for="cp-code">Coupon code</label><input id="cp-code" maxlength="40" placeholder="e.g. HOODIE50"></div>
+          <div class="field"><label for="cp-amount">Discount amount (BDT)</label><input id="cp-amount" type="number" min="0.01" step="0.01"><p class="hint">Deducted once per order from the selected products, up to their total price.</p></div>
+          <label><input type="checkbox" id="cp-active" checked> Active</label>
+          <div class="field"><label>Choose eligible products</label><div id="cp-products" class="pick"></div></div>
+          <div class="actions"><button class="btn btn-ghost" id="cp-cancel">Cancel</button><button class="btn btn-primary" id="cp-save">Save coupon</button></div>
+        </div>
       </section>
       <section id="tab-layout" class="hidden">
         <h2>Website layout</h2>
@@ -330,7 +343,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="admin.js?v=8"></script>
+  <script src="admin.js?v=coupons1"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>
+

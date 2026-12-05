@@ -2,6 +2,7 @@ const root = document.getElementById("checkout");
 let items = Cart.get();
 let charge = null;
 let codPct = 0;
+let appliedCoupon = null;
 
 if (!items.length) {
   root.innerHTML = `<p class="empty">Your cart is empty.<br><br><a class="btn btn-primary" style="display:inline-block;padding:12px 24px" href="index.html">Shop now</a></p>`;
@@ -32,15 +33,18 @@ function selText(sel) {
 /* same formula as the server: Pathao's COD percentage is covered by the total,
    and the customer simply sees one delivery charge (delivery + COD fee) */
 function figures() {
-  const sub = subtotal();
-  if (charge === null) return { sub, del: null, total: sub };
-  const base = sub + charge;
+  const sub = appliedCoupon ? appliedCoupon.subtotal : subtotal();
+  const discount = appliedCoupon?.discount || 0;
+  if (charge === null) return { sub, del: null, total: sub - discount };
+  const base = sub - discount + charge;
   const total = codPct > 0 ? Math.ceil(base / (1 - codPct)) : Math.round(base);
-  return { sub, del: Math.round((total - sub) * 100) / 100, total };
+  return { sub, del: Math.round((total - sub + discount) * 100) / 100, total };
 }
 
 function renderTotals() {
   const f = figures();
+  $("t-discount").textContent = "−" + money(appliedCoupon?.discount || 0);
+  $("discount-line").hidden = !appliedCoupon;
   $("t-sub").textContent = money(f.sub);
   $("t-del").textContent = f.del === null ? "Select city and zone" : money(f.del);
   $("t-total").textContent = money(f.total);
@@ -55,9 +59,15 @@ function init() {
     <div class="field"><label>Area (optional)</label><select id="c-area" disabled><option value="">Select area</option></select></div>
     <div class="field"><label>Full address (house, road, landmark)</label><textarea id="c-address" rows="3"></textarea></div>
 
+    <div class="box coupon-box">
+      <label for="coupon-code"><b>Have a coupon?</b></label>
+      <div class="coupon-controls"><input id="coupon-code" maxlength="40" placeholder="Enter coupon code" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-primary" id="coupon-apply">Apply</button><button type="button" class="btn" id="coupon-remove" hidden>Remove</button></div>
+      <p id="coupon-status" role="status" aria-live="polite">Discount applies once to eligible products. Delivery is charged separately.</p>
+    </div>
     <div class="box">
       ${items.map(i => `<div class="line"><span>${esc(i.name)}${i.size ? " (" + esc(i.size) + ")" : ""} x${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join("")}
       <div class="line" style="border-top:1px solid var(--line);padding-top:8px"><span>Subtotal</span><span id="t-sub"></span></div>
+      <div class="line" id="discount-line" hidden><span>Coupon discount</span><span id="t-discount"></span></div>
       <div class="line"><span>Delivery charge</span><span id="t-del"></span></div>
       <div class="line grand"><span>Total</span><span id="t-total"></span></div>
       <div class="muted" style="color:var(--muted);font-size:.85rem;margin-top:8px">Payment: Cash on Delivery</div>
@@ -73,6 +83,30 @@ function init() {
   }
   track("begin_checkout", { value: subtotal(), items: items.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })) });
 
+  $("coupon-remove").onclick = () => {
+    appliedCoupon = null;
+    $("coupon-code").disabled = false;
+    $("coupon-apply").hidden = false;
+    $("coupon-remove").hidden = true;
+    $("coupon-status").textContent = "Coupon removed.";
+    renderTotals();
+  };
+  $("coupon-apply").onclick = async () => {
+    const button = $("coupon-apply");
+    button.disabled = true;
+    $("place").disabled = true;
+    try {
+      appliedCoupon = await api("/api/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("coupon-code").value, items: items.map(i => ({ id: i.id, qty: i.qty })) }) });
+      $("coupon-code").value = appliedCoupon.code;
+      $("coupon-code").disabled = true;
+      button.hidden = true;
+      $("coupon-remove").hidden = false;
+      $("coupon-status").textContent = "Coupon applied. You save " + money(appliedCoupon.discount) + ".";
+      renderTotals();
+    } catch (e) { $("coupon-status").textContent = e.message; }
+    finally { button.disabled = false; $("place").disabled = false; }
+  };
+  $("coupon-code").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("coupon-apply").click(); } };
   const city = $("c-city"), zone = $("c-zone"), area = $("c-area");
 
   api("/api/locations?type=cities").then(d => fill(city, d.items, "Select city"))
@@ -116,12 +150,14 @@ function init() {
 
     const btn = $("place");
     btn.disabled = true; btn.textContent = "Placing order...";
+    $("coupon-apply").disabled = true; $("coupon-remove").disabled = true;
     try {
       const res = await api("/api/place-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, address,
+          couponCode: appliedCoupon?.code || "", expectedDiscount: appliedCoupon?.discount || 0,
           city: city.value, zone: zone.value, area: area.value,
           cityName: selText(city), zoneName: selText(zone), areaName: selText(area),
           items: items.map(i => ({ id: i.id, size: i.size || "", qty: i.qty }))
@@ -141,7 +177,9 @@ function init() {
     } catch (e) {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";
+      $("coupon-apply").disabled = false; $("coupon-remove").disabled = false;
       if (/stock|available/i.test(e.message)) setTimeout(() => { location.href = "cart.html"; }, 2500);
     }
   };
 }
+

@@ -108,11 +108,12 @@ document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner", "charts", "layout"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();
     if (b.dataset.tab === "banner") loadBanners();
+    if (b.dataset.tab === "coupons") loadCoupons();
     if (b.dataset.tab === "charts") loadChartsTab();
   };
 });
@@ -504,7 +505,7 @@ async function loadOrders() {
       <div style="margin-top:8px">
         ${(o.items || []).map(i => `${esc(i.name)} ${i.size ? "(" + esc(i.size) + ")" : ""} x${i.qty}`).join("<br>")}
       </div>
-      <div class="total-line">Subtotal ${money(o.subtotal)} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
+      <div class="total-line">Subtotal ${money(o.subtotal)}${Number(o.discount_amount) ? " − Coupon " + esc(o.coupon_code) + " " + money(o.discount_amount) : ""} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
       <div class="muted">Pathao: ${esc(o.pathao_consignment_id || "not created")} ${o.pathao_status ? "(" + esc(o.pathao_status) + ")" : ""}</div>
       <div style="margin-top:8px">
         <span class="muted">Status: ${esc(o.status)}</span>
@@ -949,4 +950,51 @@ $("b-list").onclick = async e => {
   loadBanners();
 };
 
+/* ================= COUPONS ================= */
+let couponRows = [], couponEditingId = null;
+async function loadCoupons() {
+  const { data, error } = await db.from('coupons').select('*').order('created_at', { ascending: false });
+  if (error) { $('coupon-list').textContent = 'Could not load coupons. Please try again.'; return; }
+  couponRows = data;
+  $('coupon-list').innerHTML = data.length ? data.map(c => `<div class="row"><div><b>${esc(c.code)}</b><div class="muted">${money(c.discount_amount)} off · ${c.product_ids.length} product(s) · ${c.is_active ? 'Active' : 'Inactive'}</div></div><div class="btns"><button class="mini" data-coupon-edit="${c.id}">Edit</button></div></div>`).join('') : '<p class="empty">No coupons yet. Add your first coupon.</p>';
+}
+async function editCoupon(coupon = null) {
+  const { data, error } = await db.from('products').select('id,name').order('name');
+  if (error) return toast('Could not load products. Try again.');
+  couponEditingId = coupon?.id || null;
+  $('coupon-heading').textContent = coupon ? 'Edit coupon' : 'New coupon';
+  $('cp-code').value = coupon?.code || '';
+  $('cp-amount').value = coupon?.discount_amount || '';
+  $('cp-active').checked = coupon ? coupon.is_active : true;
+  const selected = new Set(coupon?.product_ids || []);
+  $('cp-products').innerHTML = data.map(p => `<label class="check"><input type="checkbox" value="${p.id}" ${selected.has(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
+  $('coupon-editor').classList.remove('hidden');
+}
+$('coupon-new').onclick = () => editCoupon();
+$('coupon-list').onclick = e => {
+  const button = e.target.closest('[data-coupon-edit]');
+  if (button) editCoupon(couponRows.find(c => c.id === button.dataset.couponEdit));
+};
+$('cp-cancel').onclick = () => $('coupon-editor').classList.add('hidden');
+$('cp-save').onclick = async () => {
+  const code = $('cp-code').value.trim().toUpperCase();
+  const amount = Number($('cp-amount').value);
+  const product_ids = [...$('cp-products').querySelectorAll('input:checked')].map(input => input.value);
+  if (!/^[A-Z0-9_-]{3,40}$/.test(code)) return toast('Use 3–40 letters, numbers, hyphens or underscores for the code.');
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 999999) return toast('Enter a valid discount amount.');
+  if (!product_ids.length) return toast('Select at least one product.');
+  const button = $('cp-save');
+  button.disabled = true;
+  try {
+    const row = { code, discount_amount: Math.round(amount * 100) / 100, product_ids, is_active: $('cp-active').checked };
+    const result = couponEditingId ? await db.from('coupons').update(row).eq('id', couponEditingId).select('id').single() : await db.from('coupons').insert(row).select('id').single();
+    if (result.error) throw result.error;
+    $('coupon-editor').classList.add('hidden');
+    toast('Coupon saved', true);
+    await loadCoupons();
+  } catch (e) { toast(e.code === '23505' ? 'This coupon code already exists.' : 'Could not save coupon: ' + e.message); }
+  finally { button.disabled = false; }
+};
+
 init();
+

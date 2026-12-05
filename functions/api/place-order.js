@@ -1,3 +1,4 @@
+import { couponDiscount } from "../_lib/coupons.js";
 import { pathao, json, getPricing, sb, cartWeightKg } from "../_lib/pathao.js";
 
 const SIZES = ["S", "M", "L", "XL", "XXL"];
@@ -55,6 +56,12 @@ export async function onRequestPost({ request, env }) {
     totalQty += l.qty;
   }
 
+  let coupon;
+  try { coupon = await couponDiscount(env, b.couponCode, orderItems); }
+  catch (e) { return json({ error: e.message }, 400); }
+  if (b.couponCode && Number(b.expectedDiscount) !== coupon.discount) {
+    return json({ error: "Coupon discount changed. Remove and apply the coupon again." }, 409);
+  }
   const weight = await cartWeightKg(env, lines);
   let pricing;
   try { pricing = await getPricing(env, city, zone, weight); }
@@ -63,7 +70,7 @@ export async function onRequestPost({ request, env }) {
 
   // Pathao takes its COD percentage from the whole amount it collects, so the
   // customer's total is grossed up to cover that fee (rounded up).
-  const base = subtotal + charge;
+  const base = subtotal - coupon.discount + charge;
   const total = pricing.codPct > 0 ? Math.ceil(base / (1 - pricing.codPct)) : Math.round(base);
   const codFee = pricing.codPct > 0 ? Math.round((total - base) * 100) / 100 : 0;
   const stockPayload = orderItems.map(i => ({ id: i.id, size: i.size, qty: i.qty }));
@@ -73,7 +80,7 @@ export async function onRequestPost({ request, env }) {
 
   const row = {
     customer_name: name, phone, city: cityName, zone: zoneName, area: areaName, address,
-    items: orderItems, subtotal, delivery_charge: charge, cod_fee: codFee, total,
+    items: orderItems, subtotal, coupon_code: coupon.code, discount_amount: coupon.discount, delivery_charge: charge, cod_fee: codFee, total,
     status: "new", pathao_status: "pending"
   };
   const post = body => sb(env, "/rest/v1/orders", {
@@ -134,3 +141,4 @@ export async function onRequestPost({ request, env }) {
 
   return json({ ok: true, orderNo: order.id.slice(0, 8).toUpperCase(), subtotal, charge, codFee, total });
 }
+
