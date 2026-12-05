@@ -5,7 +5,8 @@ window.SOLIX_CONFIG = {
   MESSENGER_URL: "https://m.me/solixbd",  // পরে বসাবেন
   PAGE_SIZE: 24,
   CURRENCY: "৳",
-   META_PIXEL_ID: "956224950380792",
+   META_PIXEL_ID: "1860772048328567",
+  META_CAPI_URL: "https://qcxmykstrnmcwvrhbjkw.supabase.co/functions/v1/meta-capi",
   GA_ID: ""
 };
 
