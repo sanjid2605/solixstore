@@ -3,14 +3,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const PIXEL_ID = "1860772048328567";
 const TOKEN = Deno.env.get("META_CAPI_ACCESS_TOKEN") ?? "";
 const ALLOWED_EVENT_NAMES = new Set(["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "Purchase"]);
-const ALLOWED_HOSTS = ["solixbd.me", "solixstore.pages.dev"];
-
-function isAllowedOrigin(origin: string): boolean {
+function isSecureOrigin(origin: string): boolean {
   try {
-    const url = new URL(origin);
-    return url.protocol === "https:" && (
-      ALLOWED_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith("." + host))
-    );
+    return new URL(origin).protocol === "https:";
   } catch {
     return false;
   }
@@ -21,7 +16,7 @@ function json(body: unknown, status: number, origin: string | null): Response {
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
   });
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isSecureOrigin(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -33,11 +28,11 @@ function json(body: unknown, status: number, origin: string | null): Response {
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
-    if (!origin || !isAllowedOrigin(origin)) return new Response(null, { status: 403 });
+    if (!origin || !isSecureOrigin(origin)) return new Response(null, { status: 403 });
     return json({}, 204, origin);
   }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
-  if (!origin || !isAllowedOrigin(origin)) return json({ error: "Origin not allowed" }, 403, origin);
+  if (!origin || !isSecureOrigin(origin)) return json({ error: "Origin not allowed" }, 403, origin);
   if (!TOKEN) return json({ error: "Conversions API is not configured" }, 503, origin);
 
   let input: Record<string, unknown>;
