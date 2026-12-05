@@ -159,13 +159,12 @@ renderChrome();
   scan(document.body);
 })();
 
-/* ---------- tracking: Meta Pixel + Google Analytics ---------- */
+/* ---------- tracking: Meta Pixel + Conversions API + Google Analytics ---------- */
 (function () {
   const px = C.META_PIXEL_ID, ga = C.GA_ID;
   if (px) {
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', px);
-    fbq('track', 'PageView');
   }
   if (ga) {
     const s = document.createElement('script');
@@ -179,16 +178,62 @@ renderChrome();
   }
 })();
 
+function metaCookie(name) {
+  const hit = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'));
+  return hit ? decodeURIComponent(hit[1]) : '';
+}
+
+function sendMetaEvent(eventName, customData) {
+  const eventId = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : String(Date.now()) + '.' + Math.random().toString(16).slice(2);
+  if (window.fbq) {
+    fbq('track', eventName, customData || {}, { eventID: eventId });
+  }
+  if (C.META_CAPI_URL && C.SUPABASE_KEY) {
+    const payload = {
+      event_name: eventName,
+      event_id: eventId,
+      event_source_url: window.location.href,
+      fbp: metaCookie('_fbp'),
+      fbc: metaCookie('_fbc'),
+      custom_data: customData || {}
+    };
+    fetch(C.META_CAPI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': C.SUPABASE_KEY },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(function () {});
+  }
+}
+
+if (C.META_PIXEL_ID) sendMetaEvent('PageView', {});
+
 function track(name, p) {
   try {
     p = p || {};
     const val = Number(p.value || 0), cur = 'BDT', items = p.items || [];
-    if (window.fbq) {
-      const ids = items.map(i => i.id);
-      if (name === 'view_item') fbq('track', 'ViewContent', { content_ids: ids, content_type: 'product', value: val, currency: cur });
-      if (name === 'add_to_cart') fbq('track', 'AddToCart', { content_ids: ids, content_type: 'product', value: val, currency: cur });
-      if (name === 'begin_checkout') fbq('track', 'InitiateCheckout', { value: val, currency: cur, num_items: items.length });
-      if (name === 'purchase') fbq('track', 'Purchase', { value: val, currency: cur });
+    const ids = items.map(i => String(i.id));
+    const eventMap = {
+      view_item: 'ViewContent',
+      add_to_cart: 'AddToCart',
+      begin_checkout: 'InitiateCheckout',
+      purchase: 'Purchase'
+    };
+    const metaName = eventMap[name];
+    if (metaName) {
+      const custom = { value: val, currency: cur };
+      if (name === 'view_item' || name === 'add_to_cart') {
+        custom.content_ids = ids;
+        custom.content_type = 'product';
+      }
+      if (name === 'begin_checkout') custom.num_items = items.reduce((n, i) => n + Number(i.qty || 1), 0);
+      if (name === 'purchase') {
+        custom.content_ids = ids;
+        custom.content_type = 'product';
+      }
+      sendMetaEvent(metaName, custom);
     }
     if (window.gtag) {
       gtag('event', name, { value: val, currency: cur, items: items.map(i => ({ item_id: i.id, item_name: i.name, price: i.price, quantity: i.qty || 1 })) });
