@@ -3,7 +3,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const PIXEL_ID = "1860772048328567";
 const TOKEN = Deno.env.get("META_CAPI_ACCESS_TOKEN") ?? "";
 const ALLOWED_EVENT_NAMES = new Set(["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "Purchase"]);
-const ALLOWED_HOSTS = ["solidsbd.me", "solidstore.pages.dev"];
+const ALLOWED_HOSTS = ["solixbd.me", "solixstore.pages.dev"];
 
 function isAllowedOrigin(origin: string): boolean {
   try {
