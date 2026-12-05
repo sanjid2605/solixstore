@@ -195,7 +195,7 @@
           <div class="field"><label for="cp-code">Coupon code</label><input id="cp-code" maxlength="40" placeholder="e.g. HOODIE50"></div>
           <div class="field"><label for="cp-amount">Discount amount (BDT)</label><input id="cp-amount" type="number" min="0.01" step="0.01"><p class="hint">Deducted once per order from the selected products, up to their total price.</p></div>
           <label><input type="checkbox" id="cp-active" checked> Active</label>
-          <div class="field"><label>Choose eligible products</label><div id="cp-products" class="pick"></div></div>
+          <div class="field"><label>Choose eligible products</label><label class="check"><input type="checkbox" id="cp-select-all"> Select all</label><div id="cp-products" class="pick"></div></div>
           <div class="actions"><button class="btn btn-ghost" id="cp-cancel">Cancel</button><button class="btn btn-primary" id="cp-save">Save coupon</button></div>
         </div>
       </section>
@@ -343,7 +343,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="admin.js?v=coupons1"></script>
+  <script src="admin.js?v=coupons2"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>

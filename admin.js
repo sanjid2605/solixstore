@@ -968,8 +968,24 @@ async function editCoupon(coupon = null) {
   $('cp-active').checked = coupon ? coupon.is_active : true;
   const selected = new Set(coupon?.product_ids || []);
   $('cp-products').innerHTML = data.map(p => `<label class="check"><input type="checkbox" value="${p.id}" ${selected.has(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
+  syncCouponSelection();
   $('coupon-editor').classList.remove('hidden');
 }
+function syncCouponSelection() {
+  const boxes = [...$('cp-products').querySelectorAll('input[type="checkbox"]')];
+  const count = boxes.filter(box => box.checked).length;
+  const all = $('cp-select-all');
+  all.checked = boxes.length > 0 && count === boxes.length;
+  all.indeterminate = count > 0 && count < boxes.length;
+  all.disabled = boxes.length === 0;
+}
+$('cp-select-all').onchange = () => {
+  $('cp-products').querySelectorAll('input[type="checkbox"]').forEach(box => {
+    box.checked = $('cp-select-all').checked;
+  });
+  syncCouponSelection();
+};
+$('cp-products').onchange = syncCouponSelection;
 $('coupon-new').onclick = () => editCoupon();
 $('coupon-list').onclick = e => {
   const button = e.target.closest('[data-coupon-edit]');
