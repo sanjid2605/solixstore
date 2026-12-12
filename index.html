@@ -25,6 +25,12 @@
 </head>
 <body>
   <div id="header"></div>
+  <nav aria-label="Customer orders" style="max-width:1200px;margin:14px auto;padding:0 16px">
+    <a href="check-order.html" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border:1px solid #f5c542;border-radius:12px;background:#211e12;color:#ffdb70;text-decoration:none;flex-wrap:wrap">
+      <strong>Check Order / অর্ডার দেখুন →</strong>
+      <span style="font-size:.85rem;color:#eee">অর্ডার আইডি ও ফোন নম্বর দিয়ে দেখুন • রিসিপ্ট ডাউনলোড করুন</span>
+    </a>
+  </nav>
   <main class="container" data-layout-main>
     <div id="hero" class="hero hidden" data-layout-slot="banner"></div>
     <div id="offers" class="hidden" data-layout-slot="offers"></div>
@@ -41,7 +47,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="common.js"></script>
+  <script src="common.js?v=order-check-3"></script>
   <script src="shop.js?v=6"></script>
   <script src="layout.js?v=2"></script>
 </body>
