@@ -41,7 +41,7 @@ async function downloadReceipt(order, format = "pdf") {
       <h2>Ordered products</h2>${order.items.map((i,n) => `<article><img src="${photos[n]}" alt="${esc(i.name)}"><div><b>${esc(i.name)}</b><p>Size / variant: ${esc(i.size || "Standard")}</p><p>Quantity: ${i.qty}</p><p>Unit price: ${money(i.price)}</p><b>${money(i.price * i.qty)}</b></div></article>`).join("")}
       <div class="totals"><div class="row"><span>Subtotal</span><span>${money(order.subtotal)}</span></div><div class="row"><span>Discount</span><span>−${money(discount)}</span></div><div class="row"><span>Delivery charge</span><span>${money(order.charge + order.codFee)}</span></div><div class="row grand"><span>Total due</span><span>${money(order.total)}</span></div><p>Cash on Delivery · ${esc(order.status || "Order placed")} (not proof of payment)</p></div>
       <h2>Customer details</h2><div class="customer"><b>${esc(order.name)}</b><br>${esc(order.phone)}<br>${esc(order.address)}<br>${esc([order.area,order.zone,order.city].filter(Boolean).join(", "))}</div>
-      <p class="notice" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p><p class="actions"><button onclick="window.print()">Print / Save as PDF</button></p></main></html>`;
+      <p class="notice" lang="bn">অভিযোগ যাচাইয়ের জন্য রিসিপ্ট দিন। রিসিপ্ট না থাকলে Order ID ও ফোন নম্বর দিয়ে Check Order থেকে সংগ্রহ করুন অথবা আমাদের সহায়তা নিন।</p><p class="actions"><button onclick="window.print()">Print / Save as PDF</button></p></main></html>`;
     const blob = await renderReceiptFile(html, format);
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
