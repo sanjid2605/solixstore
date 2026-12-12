@@ -74,6 +74,7 @@ function init() {
       ${C.MESSENGER_URL ? `<a class="msg-pay" href="${esc(C.MESSENGER_URL)}" target="_blank" rel="noopener"><span class="social-icon" style="margin:0;width:34px;height:34px;flex:0 0 34px">${ICON_MSG}</span><span><b>বিকাশে পেমেন্ট করতে চান?</b><br>আগে আমাদের Messenger-এ মেসেজ দিন</span></a>` : ""}
     </div>
 
+    <p style="margin-top:16px;font-size:.9rem">অর্ডার করার আগে আমাদের <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms &amp; Conditions</a> পড়ুন।</p>
     <button class="btn btn-primary" id="place" style="width:100%;margin-top:16px">Place Order</button>`;
 
   renderTotals();
@@ -172,7 +173,7 @@ function init() {
           <p style="margin:10px 0">Order no: <b>${esc(res.orderNo)}</b></p>
           <p>Total to pay on delivery: <b>${money(res.total)}</b></p>
           <p style="color:var(--muted);margin-top:8px">We will contact you on ${esc(phone)} soon.</p>
-          <p role="note" style="background:#fff3cd;color:#664d03;border:2px solid #e9b949;border-radius:12px;padding:16px;margin-top:20px;font-weight:700" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p>
+          <p role="note" style="background:#fff3cd;color:#664d03;border:2px solid #e9b949;border-radius:12px;padding:16px;margin-top:20px;font-weight:700" lang="bn">অভিযোগ যাচাইয়ের জন্য রিসিপ্ট দিন। রিসিপ্ট না থাকলে Order ID ও ফোন নম্বর দিয়ে Check Order থেকে সংগ্রহ করুন অথবা আমাদের সহায়তা নিন।</p>
           <button type="button" class="btn btn-primary" id="download-receipt" style="margin-top:16px;padding:12px 24px">Download PDF</button>
           <button type="button" class="btn btn-primary" id="download-receipt-jpg" style="margin-top:16px;padding:12px 24px">Download Image (JPG)</button>
           <p id="receipt-status" role="status" style="margin-top:8px;font-size:.85rem">Choose PDF or image to save your receipt.</p>
