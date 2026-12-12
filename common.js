@@ -42,9 +42,21 @@ function renderChrome() {
           onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'SOLIX'}))">
       </a>
       ${isShop ? `<div class="head-search"><input id="search" type="search"  autocomplete="off" enterkeyhint="search"></div>` : ""}
-      <a href="check-order.html" style="white-space:nowrap;font-size:.85rem">Check Order</a>
       <a class="cart-link" href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
+      <details class="customer-menu" style="position:relative;flex:0 0 auto">
+        <summary aria-label="More options" style="list-style:none;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.16);border-radius:50%;font-size:28px;line-height:1">⋮</summary>
+        <nav aria-label="Customer menu" style="position:absolute;right:0;top:52px;width:210px;padding:8px;background:#1d1d22;border:1px solid #45454d;border-radius:12px;box-shadow:0 10px 30px #0008;z-index:30">
+          <a href="check-order.html" style="display:block;padding:12px;color:#ffdb70;text-decoration:none;border-radius:8px">Check Order / অর্ডার দেখুন</a>
+        </nav>
+      </details>
     </header>`;
+  const customerMenu = h?.querySelector(".customer-menu");
+  if (customerMenu) {
+    document.addEventListener("click", event => { if (!customerMenu.contains(event.target)) customerMenu.open = false; });
+    customerMenu.addEventListener("keydown", event => {
+      if (event.key === "Escape") { customerMenu.open = false; customerMenu.querySelector("summary").focus(); }
+    });
+  }
 
   const f = document.getElementById("footer");
   if (f) {
