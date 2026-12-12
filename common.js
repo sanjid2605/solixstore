@@ -76,6 +76,7 @@ function renderChrome() {
         <div class="foot-grid">
           <div class="foot-care">
             <h4>CUSTOMER CARE</h4>
+            <a class="care-link" href="terms.html">Terms &amp; Conditions</a>
             <a class="care-link" href="check-order.html">Check Order</a>
             ${care}
           </div>
