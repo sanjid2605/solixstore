@@ -172,8 +172,13 @@ function init() {
           <p style="margin:10px 0">Order no: <b>${esc(res.orderNo)}</b></p>
           <p>Total to pay on delivery: <b>${money(res.total)}</b></p>
           <p style="color:var(--muted);margin-top:8px">We will contact you on ${esc(phone)} soon.</p>
+          <p role="note" style="background:#fff3cd;color:#664d03;border:2px solid #e9b949;border-radius:12px;padding:16px;margin-top:20px;font-weight:700" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p>
+          <button type="button" class="btn btn-primary" id="download-receipt" style="margin-top:16px;padding:12px 24px">Download Receipt</button>
+          <p id="receipt-status" role="status" style="margin-top:8px;font-size:.85rem">Download and keep your receipt. Open it to print or save as PDF.</p>
           <a class="btn btn-primary" style="display:inline-block;margin-top:20px;padding:12px 24px" href="index.html">Continue shopping</a>
         </div>`;
+      const receipt = { ...res, name, phone, address, city: selText(city), zone: selText(zone), area: selText(area), date: new Date().toISOString(), items: items.map(i => ({ ...i })) };
+      $("download-receipt").onclick = () => downloadReceipt(receipt);
     } catch (e) {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";
@@ -181,5 +186,45 @@ function init() {
       if (/stock|available/i.test(e.message)) setTimeout(() => { location.href = "cart.html"; }, 2500);
     }
   };
+}
+
+async function downloadReceipt(order) {
+  const button = $("download-receipt");
+  button.disabled = true;
+  $("receipt-status").textContent = "Preparing your receipt…";
+  try {
+    async function embedImage(source) {
+      if (!source) return "";
+      const url = new URL(source, location.href);
+      if (!/^https?:$/.test(url.protocol)) return "";
+      const response = await fetch(url.href, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error("Image unavailable");
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("Invalid image");
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+    const [logo, ...photos] = await Promise.all([embedImage("logo.png"), ...order.items.map(i => embedImage(i.image))]);
+    const discount = Math.max(0, order.subtotal + order.charge + order.codFee - order.total);
+    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SOLIX Receipt ${esc(order.orderNo)}</title>
+      <style> *{box-sizing:border-box}body{margin:0;background:#eee;font:15px system-ui,sans-serif;color:#171717}main{max-width:760px;margin:24px auto;background:white;padding:32px;border-top:6px solid #185b42}header{display:flex;justify-content:space-between;align-items:center;gap:20px}header img{width:110px;background:#161616;padding:8px}h1{font-size:24px}h2{font-size:17px;margin-top:26px}article{display:flex;gap:18px;border-bottom:1px solid #ddd;padding:18px 0;break-inside:avoid}article img{width:100px;height:120px;object-fit:contain}article p{margin:5px 0}.totals{margin:22px 0 22px auto;max-width:340px}.row{display:flex;justify-content:space-between;gap:15px;padding:6px 0}.grand{border-top:2px solid #185b42;font-size:19px;font-weight:bold}.customer{background:#f4f6f4;padding:18px;overflow-wrap:anywhere;white-space:pre-line}.notice{padding:16px;background:#fff3cd;border:1px solid #e9b949;color:#664d03;font-weight:bold}button{padding:12px 20px;cursor:pointer}@media(max-width:500px){main{margin:0;padding:20px}header{align-items:flex-start}h1{font-size:19px}}@media print{body{background:white}main{margin:0;max-width:none}.actions{display:none}}</style>
+      <main><header><img src="${logo}" alt="SOLIX"><div><h1>Order Receipt</h1><b>#${esc(order.orderNo)}</b><p>${esc(new Date(order.date).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" }))} (Dhaka)</p></div></header>
+      <h2>Ordered products</h2>${order.items.map((i,n) => `<article>${photos[n] ? `<img src="${photos[n]}" alt="${esc(i.name)}">` : ""}<div><b>${esc(i.name)}</b><p>Size / variant: ${esc(i.size || "Standard")}</p><p>Quantity: ${i.qty}</p><p>Unit price: ${money(i.price)}</p><b>${money(i.price * i.qty)}</b></div></article>`).join("")}
+      <div class="totals"><div class="row"><span>Subtotal</span><span>${money(order.subtotal)}</span></div><div class="row"><span>Discount</span><span>−${money(discount)}</span></div><div class="row"><span>Delivery charge</span><span>${money(order.charge + order.codFee)}</span></div><div class="row grand"><span>Total due</span><span>${money(order.total)}</span></div><p>Cash on Delivery · Order placed (not proof of payment)</p></div>
+      <h2>Customer details</h2><div class="customer"><b>${esc(order.name)}</b><br>${esc(order.phone)}<br>${esc(order.address)}<br>${esc([order.area,order.zone,order.city].filter(Boolean).join(", "))}</div>
+      <p class="notice" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p><p class="actions"><button onclick="window.print()">Print / Save as PDF</button></p></main></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `SOLIX-Receipt-${order.orderNo}.html`;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("receipt-status").textContent = "Receipt downloaded. Open the file to view, print or save as PDF.";
+  } catch (error) {
+    $("receipt-status").textContent = "Could not download the receipt with its images. Please check your connection and try again. Your order is already placed.";
+  } finally { button.disabled = false; }
 }
 
