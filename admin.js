@@ -546,6 +546,11 @@ function monthLabel(m) {
   return new Date(y, mm - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
 
+function netProductSales(row) {
+  // Order totals already account for discounts.
+  return Math.round((Number(row.total || 0) - Number(row.delivery_total || 0) - Number(row.cod_total || 0)) * 100) / 100;
+}
+
 async function loadSales() {
   if (!$("s-month").value) $("s-month").value = dhakaMonth();
   const m = $("s-month").value;
@@ -561,28 +566,27 @@ async function loadSales() {
   }
   const days = d.data || [];
   const sum = (k) => days.reduce((n, r) => n + Number(r[k] || 0), 0);
-  const orders = sum("orders"), total = sum("total");
+  const orders = sum("orders");
+  const net = Math.round(days.reduce((n, row) => n + netProductSales(row), 0) * 100) / 100;
 
   $("s-cards").innerHTML = `
-    <div class="stat"><span class="muted">${esc(monthLabel(m))}</span><b>${money(total)}</b></div>
+    <div class="stat"><span class="muted">Net product sales · ${esc(monthLabel(m))}</span><b>${money(net)}</b></div>
     <div class="stat"><span class="muted">Orders</span><b>${orders}</b></div>
-    <div class="stat"><span class="muted">Products</span><b>${money(sum("products_total"))}</b></div>
-    <div class="stat"><span class="muted">Delivery + COD fee</span><b>${money(sum("delivery_total") + sum("cod_total"))}</b></div>
-    <div class="stat"><span class="muted">Average order</span><b>${orders ? money(Math.round(total / orders)) : money(0)}</b></div>`;
+    <div class="stat"><span class="muted">Average product sale</span><b>${orders ? money(Math.round(net * 100 / orders) / 100) : money(0)}</b></div>`;
 
   $("s-daily").innerHTML = days.length ? `
     <table class="tbl">
-      <tr><th>Date</th><th class="r">Orders</th><th class="r">Total</th></tr>
-      ${days.map(r => `<tr><td>${esc(dayLabel(r.day))}</td><td class="r">${r.orders}</td><td class="r">${money(r.total)}</td></tr>`).join("")}
-      <tr><th>Month total</th><th class="r">${orders}</th><th class="r">${money(total)}</th></tr>
+      <tr><th>Date</th><th class="r">Orders</th><th class="r">Net product sales</th></tr>
+      ${days.map(r => `<tr><td>${esc(dayLabel(r.day))}</td><td class="r">${r.orders}</td><td class="r">${money(netProductSales(r))}</td></tr>`).join("")}
+      <tr><th>Month total</th><th class="r">${orders}</th><th class="r">${money(net)}</th></tr>
     </table>` : `<p class="empty">No orders in this month.</p>`;
 
   const mo = await db.from("sales_monthly").select("*").order("month", { ascending: false }).limit(24);
   const rows = (mo.data || []);
   $("s-monthly").innerHTML = rows.length ? `
     <table class="tbl">
-      <tr><th>Month</th><th class="r">Orders</th><th class="r">Total</th></tr>
-      ${rows.map(r => `<tr data-m="${esc(r.month)}"><td>${esc(monthLabel(r.month))}</td><td class="r">${r.orders}</td><td class="r">${money(r.total)}</td></tr>`).join("")}
+      <tr><th>Month</th><th class="r">Orders</th><th class="r">Net product sales</th></tr>
+      ${rows.map(r => `<tr data-m="${esc(r.month)}"><td>${esc(monthLabel(r.month))}</td><td class="r">${r.orders}</td><td class="r">${money(netProductSales(r))}</td></tr>`).join("")}
     </table>` : `<p class="empty">No sales yet.</p>`;
 }
 $("s-month").onchange = loadSales;
