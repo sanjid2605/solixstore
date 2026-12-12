@@ -173,12 +173,14 @@ function init() {
           <p>Total to pay on delivery: <b>${money(res.total)}</b></p>
           <p style="color:var(--muted);margin-top:8px">We will contact you on ${esc(phone)} soon.</p>
           <p role="note" style="background:#fff3cd;color:#664d03;border:2px solid #e9b949;border-radius:12px;padding:16px;margin-top:20px;font-weight:700" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p>
-          <button type="button" class="btn btn-primary" id="download-receipt" style="margin-top:16px;padding:12px 24px">Download Receipt</button>
-          <p id="receipt-status" role="status" style="margin-top:8px;font-size:.85rem">Download and keep your receipt. Open it to print or save as PDF.</p>
+          <button type="button" class="btn btn-primary" id="download-receipt" style="margin-top:16px;padding:12px 24px">Download PDF</button>
+          <button type="button" class="btn btn-primary" id="download-receipt-png" style="margin-top:16px;padding:12px 24px">Download Image (PNG)</button>
+          <p id="receipt-status" role="status" style="margin-top:8px;font-size:.85rem">Choose PDF or image to save your receipt.</p>
           <a class="btn btn-primary" style="display:inline-block;margin-top:20px;padding:12px 24px" href="index.html">Continue shopping</a>
         </div>`;
       const receipt = { ...res, name, phone, address, city: selText(city), zone: selText(zone), area: selText(area), date: new Date().toISOString(), items: items.map(i => ({ ...i })) };
-      $("download-receipt").onclick = () => downloadReceipt(receipt);
+      $("download-receipt").onclick = () => downloadReceipt(receipt, "pdf");
+      $("download-receipt-png").onclick = () => downloadReceipt(receipt, "png");
     } catch (e) {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";
@@ -188,9 +190,10 @@ function init() {
   };
 }
 
-async function downloadReceipt(order) {
+async function downloadReceipt(order, format = "pdf") {
   const button = $("download-receipt");
   button.disabled = true;
+  $("download-receipt-png").disabled = true;
   $("receipt-status").textContent = "Preparing your receipt…";
   try {
     async function embedImage(source) {
@@ -217,14 +220,69 @@ async function downloadReceipt(order) {
       <div class="totals"><div class="row"><span>Subtotal</span><span>${money(order.subtotal)}</span></div><div class="row"><span>Discount</span><span>−${money(discount)}</span></div><div class="row"><span>Delivery charge</span><span>${money(order.charge + order.codFee)}</span></div><div class="row grand"><span>Total due</span><span>${money(order.total)}</span></div><p>Cash on Delivery · Order placed (not proof of payment)</p></div>
       <h2>Customer details</h2><div class="customer"><b>${esc(order.name)}</b><br>${esc(order.phone)}<br>${esc(order.address)}<br>${esc([order.area,order.zone,order.city].filter(Boolean).join(", "))}</div>
       <p class="notice" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p><p class="actions"><button onclick="window.print()">Print / Save as PDF</button></p></main></html>`;
-    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const blob = await renderReceiptFile(html, format);
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = url; link.download = `SOLIX-Receipt-${order.orderNo}.html`;
+    link.href = url; link.download = `SOLIX-Receipt-${order.orderNo}.${format}`;
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $("receipt-status").textContent = "Receipt downloaded. Open the file to view, print or save as PDF.";
+    $("receipt-status").textContent = `${format === "pdf" ? "PDF" : "Image"} receipt downloaded. Please keep it for your records.`;
   } catch (error) {
     $("receipt-status").textContent = "Could not download the receipt with its images. Please check your connection and try again. Your order is already placed.";
-  } finally { button.disabled = false; }
+  } finally { button.disabled = false; $("download-receipt-png").disabled = false; }
+}
+
+async function renderReceiptFile(html, format) {
+  async function library(src, ready) {
+    if (ready()) return;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = () => ready() ? resolve() : reject(new Error("Receipt library unavailable"));
+      script.onerror = () => { script.remove(); reject(new Error("Receipt library unavailable")); };
+      document.head.appendChild(script);
+    });
+  }
+  await library("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", () => window.html2canvas);
+  if (format === "pdf") await library("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js", () => window.jspdf);
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:1200px;border:0;pointer-events:none";
+  try {
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    });
+    const doc = frame.contentDocument;
+    doc.querySelector(".actions")?.remove();
+    await doc.fonts.ready;
+    await Promise.all(Array.from(doc.images, img => img.decode()));
+    const main = doc.querySelector("main");
+    const canvas = await window.html2canvas(main, { scale: 1.5, backgroundColor: "#ffffff", logging: false, windowWidth: 800 });
+    if (format === "png") return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image export failed")), "image/png"));
+    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+    const width = 190, pageHeight = 277;
+    const pixelsPerPage = Math.floor(pageHeight * canvas.width / width);
+    // Cut at section boundaries where possible, so product and customer blocks stay together.
+    const rect = main.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    const boundaries = Array.from(main.querySelectorAll("header, article, .totals, .customer, .notice"), el => Math.round((el.getBoundingClientRect().bottom - rect.top) * scale));
+    let top = 0, page = 0;
+    while (top < canvas.height) {
+      let end = Math.min(top + pixelsPerPage, canvas.height);
+      if (end < canvas.height) {
+        const candidates = boundaries.filter(y => y > top + pixelsPerPage * .35 && y <= end);
+        if (candidates.length) end = Math.max(...candidates);
+      }
+      const slice = document.createElement("canvas");
+      slice.width = canvas.width; slice.height = end - top;
+      slice.getContext("2d").drawImage(canvas, 0, top, canvas.width, slice.height, 0, 0, canvas.width, slice.height);
+      if (page++) pdf.addPage();
+      pdf.addImage(slice.toDataURL("image/jpeg", .95), "JPEG", 10, 10, width, slice.height * width / canvas.width);
+      top = end;
+    }
+    return pdf.output("blob");
+  } finally { frame.remove(); }
 }
 
