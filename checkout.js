@@ -174,13 +174,13 @@ function init() {
           <p style="color:var(--muted);margin-top:8px">We will contact you on ${esc(phone)} soon.</p>
           <p role="note" style="background:#fff3cd;color:#664d03;border:2px solid #e9b949;border-radius:12px;padding:16px;margin-top:20px;font-weight:700" lang="bn">রিসিপ্ট ছাড়া কোনো অভিযোগ গ্রহণযোগ্য নয়। তাই অনুগ্রহ করে রিসিপ্টটি ডাউনলোড করে সংরক্ষণ করুন।</p>
           <button type="button" class="btn btn-primary" id="download-receipt" style="margin-top:16px;padding:12px 24px">Download PDF</button>
-          <button type="button" class="btn btn-primary" id="download-receipt-png" style="margin-top:16px;padding:12px 24px">Download Image (PNG)</button>
+          <button type="button" class="btn btn-primary" id="download-receipt-jpg" style="margin-top:16px;padding:12px 24px">Download Image (JPG)</button>
           <p id="receipt-status" role="status" style="margin-top:8px;font-size:.85rem">Choose PDF or image to save your receipt.</p>
           <a class="btn btn-primary" style="display:inline-block;margin-top:20px;padding:12px 24px" href="index.html">Continue shopping</a>
         </div>`;
       const receipt = { ...res, name, phone, address, city: selText(city), zone: selText(zone), area: selText(area), date: new Date().toISOString(), items: items.map(i => ({ ...i })) };
       $("download-receipt").onclick = () => downloadReceipt(receipt, "pdf");
-      $("download-receipt-png").onclick = () => downloadReceipt(receipt, "png");
+      $("download-receipt-jpg").onclick = () => downloadReceipt(receipt, "jpg");
     } catch (e) {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";

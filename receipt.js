@@ -1,7 +1,7 @@
 async function downloadReceipt(order, format = "pdf") {
   const button = document.getElementById("download-receipt");
   button.disabled = true;
-  document.getElementById("download-receipt-png").disabled = true;
+  document.getElementById("download-receipt-jpg").disabled = true;
   document.getElementById("receipt-status").textContent = "Preparing your receipt…";
   try {
     class ProductPhotoError extends Error { name = "ProductPhotoError"; }
@@ -53,7 +53,7 @@ async function downloadReceipt(order, format = "pdf") {
     document.getElementById("receipt-status").textContent = error.name === "ProductPhotoError"
       ? "পণ্যের মূল ছবি লোড হয়নি, তাই রিসিপ্ট ডাউনলোড হয়নি। আবার চেষ্টা করুন। অর্ডারটি সংরক্ষিত আছে।"
       : "রিসিপ্ট ডাউনলোড হয়নি। আবার চেষ্টা করুন। অর্ডারটি সংরক্ষিত আছে।";
-  } finally { button.disabled = false; document.getElementById("download-receipt-png").disabled = false; }
+  } finally { button.disabled = false; document.getElementById("download-receipt-jpg").disabled = false; }
 }
 
 async function renderReceiptFile(html, format) {
@@ -92,7 +92,7 @@ async function renderReceiptFile(html, format) {
     }));
     const main = doc.querySelector("main");
     const canvas = await window.html2canvas(main, { scale: 1.5, backgroundColor: "#ffffff", logging: false, windowWidth: 800 });
-    if (format === "png") return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image export failed")), "image/png"));
+    if (format === "jpg") return await new Promise((resolve, reject) => canvas.toBlob(blob => blob?.type === "image/jpeg" ? resolve(blob) : reject(new Error("Image export failed")), "image/jpeg", .95));
     const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
     const width = 190, pageHeight = 277;
     const pixelsPerPage = Math.floor(pageHeight * canvas.width / width);
