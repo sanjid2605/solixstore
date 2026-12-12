@@ -42,6 +42,7 @@ function renderChrome() {
           onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'SOLIX'}))">
       </a>
       ${isShop ? `<div class="head-search"><input id="search" type="search"  autocomplete="off" enterkeyhint="search"></div>` : ""}
+      <a href="check-order.html" style="white-space:nowrap;font-size:.85rem">Check Order</a>
       <a class="cart-link" href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
     </header>`;
 
@@ -63,6 +64,7 @@ function renderChrome() {
         <div class="foot-grid">
           <div class="foot-care">
             <h4>CUSTOMER CARE</h4>
+            <a class="care-link" href="check-order.html">Check Order</a>
             ${care}
           </div>
           <div class="foot-brand">
