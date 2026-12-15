@@ -72,6 +72,13 @@
     .chart-row input{padding:9px}
     .pick{max-height:360px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin-top:8px}
     .pick label{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);color:var(--text);font-size:.92rem}
+
+    .manual-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .manual-grid .full{grid-column:1/-1}
+    .manual-line{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+    .manual-line:last-child{border-bottom:0}
+    .manual-result{margin-top:14px;padding:12px;border:1px solid rgba(46,204,113,.5);background:rgba(46,204,113,.09);border-radius:10px}
+    @media(max-width:560px){.manual-grid{grid-template-columns:1fr}.manual-grid .full{grid-column:auto}}
   </style>
 </head>
 <body>
@@ -133,6 +140,9 @@
       </section>
 
       <section id="tab-orders" class="hidden">
+        <div class="toolbar">
+          <button class="btn btn-primary" id="manual-order-new">+ Messenger order</button>
+        </div>
         <div id="olist"></div>
       </section>
 
@@ -318,6 +328,54 @@
     </div>
   </div>
 
+
+  <div id="manual-order-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>New Messenger Order</h3>
+      <p class="hint">Customer information requires only name, phone number and location.</p>
+      <div class="manual-grid">
+        <div class="field"><label>Customer name *</label><input id="mo-name" autocomplete="name"></div>
+        <div class="field"><label>Phone number *</label><input id="mo-phone" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX"></div>
+        <div class="field full"><label>Location *</label><input id="mo-location" placeholder="Area, road, house or landmark"></div>
+      </div>
+
+      <h4 class="sec">Products</h4>
+      <div class="manual-grid">
+        <div class="field full"><label>Product</label><select id="mo-product"><option value="">Loading products…</option></select></div>
+        <div class="field"><label>Size / variant</label><select id="mo-size" disabled><option value="">Standard</option></select></div>
+        <div class="field"><label>Quantity</label><input id="mo-qty" type="number" min="1" max="20" value="1"></div>
+      </div>
+      <button class="mini" id="mo-add-item" type="button">+ Add product</button>
+      <div id="mo-items" style="margin-top:8px"></div>
+
+      <label class="check"><input type="checkbox" id="mo-pathao"> Create Pathao parcel</label>
+      <div id="mo-pathao-fields" class="hidden">
+        <div class="manual-grid">
+          <div class="field"><label>Pathao city</label><select id="mo-city" disabled><option value="">Select city</option></select></div>
+          <div class="field"><label>Pathao zone</label><select id="mo-zone" disabled><option value="">Select zone</option></select></div>
+          <div class="field full"><label>Pathao area (optional)</label><select id="mo-area" disabled><option value="">Select area</option></select></div>
+        </div>
+        <p class="hint">City and zone are needed only when Pathao parcel creation is selected.</p>
+      </div>
+      <div id="mo-self-fields" class="manual-grid">
+        <div class="field"><label>Delivery charge (optional)</label><input id="mo-delivery" type="number" min="0" step="0.01" value="0"></div>
+        <div class="field"><label>Discount (optional)</label><input id="mo-discount" type="number" min="0" step="0.01" value="0"></div>
+      </div>
+      <div class="total-line">Product subtotal: <span id="mo-subtotal">৳0</span></div>
+      <div id="mo-result" class="manual-result hidden">
+        <b>Order created: #<span id="mo-order-no"></span></b>
+        <p class="hint">Send the Order ID and phone number to the customer, or download the receipt now.</p>
+        <button class="mini" id="download-receipt" type="button">Download PDF receipt</button>
+        <button class="mini" id="download-receipt-jpg" type="button">Download JPG receipt</button>
+        <p id="receipt-status" class="hint" role="status" aria-live="polite"></p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="mo-cancel" type="button">Close</button>
+        <button class="btn btn-primary" id="mo-save" type="button">Create order</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rmodal" class="modal hidden">
     <div class="modal-box">
       <h3 id="r-title">Restock</h3>
@@ -343,7 +401,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="admin.js?v=net-sales1"></script>
+  <script src="receipt.js?v=2"></script>
+  <script src="admin.js?v=manual-orders1"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>
