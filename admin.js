@@ -30,7 +30,7 @@ function toast(msg, ok) {
 
 // Allow opening and editing forms locally, but intercept all persistent actions in preview.
 if (!productionAdmin) {
-  const writeButtons = new Set(["bulk-sel","bulk-all","bc-apply","bc-remove","m-save","r-save","cm-save","oc-save","b-size-save","layout-publish"]);
+  const writeButtons = new Set(["bulk-sel","bulk-all","bc-apply","bc-remove","m-save","r-save","cm-save","oc-save","b-size-save","layout-publish","mo-save"]);
   document.addEventListener("click", e => {
     const button=e.target.closest("button");
     if(!button)return;
@@ -472,6 +472,183 @@ $("r-save").onclick = async () => {
   btn.disabled = false;
 };
 
+/* ================= MANUAL / MESSENGER ORDERS ================= */
+let manualProducts = {};
+let manualItems = [];
+let manualCreated = null;
+
+function manualFill(select, list, placeholder) {
+  select.innerHTML = `<option value="">${placeholder}</option>` + list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  select.disabled = !list.length;
+}
+function manualSelectedText(select) {
+  return select.value ? select.options[select.selectedIndex].text : "";
+}
+async function manualApi(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Could not complete the request.");
+  return data;
+}
+function renderManualItems() {
+  const subtotal = manualItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  $("mo-subtotal").textContent = money(subtotal);
+  $("mo-items").innerHTML = manualItems.length ? manualItems.map((item, index) => `
+    <div class="manual-line">
+      <span><b>${esc(item.name)}</b>${item.size ? " (" + esc(item.size) + ")" : ""}</span>
+      <span>${item.qty} × ${money(item.price)}</span>
+      <button class="mini danger" type="button" data-mo-remove="${index}">Remove</button>
+    </div>`).join("") : '<p class="hint">Add at least one product to the order.</p>';
+}
+async function loadManualProducts() {
+  const result = await db.from("products")
+    .select("id,name,price,has_sizes,is_stock_out,stock,product_sizes(size,stock)")
+    .order("name", { ascending: true });
+  if (result.error) throw result.error;
+  manualProducts = {};
+  (result.data || []).forEach(p => { manualProducts[p.id] = p; });
+  const available = (result.data || []).filter(p => !p.is_stock_out);
+  manualFill($("mo-product"), available, "Select product");
+}
+function refreshManualSizes() {
+  const product = manualProducts[$("mo-product").value];
+  if (!product || !product.has_sizes) {
+    $("mo-size").innerHTML = '<option value="">Standard</option>';
+    $("mo-size").disabled = true;
+    return;
+  }
+  const sizes = (product.product_sizes || []).filter(row => Number(row.stock) > 0);
+  manualFill($("mo-size"), sizes.map(row => ({ id: row.size, name: row.size + " (" + row.stock + " in stock)" })), "Select size");
+}
+async function loadManualCities() {
+  $("mo-city").innerHTML = '<option value="">Loading cities…</option>';
+  try {
+    const data = await manualApi("/api/locations?type=cities");
+    manualFill($("mo-city"), data.items || [], "Select city");
+  } catch (error) {
+    $("mo-city").innerHTML = '<option value="">Could not load cities</option>';
+    toast(error.message);
+  }
+}
+function resetManualOrder() {
+  manualItems = []; manualCreated = null;
+  ["mo-name","mo-phone","mo-location"].forEach(id => { $(id).value = ""; });
+  $("mo-qty").value = 1;
+  $("mo-delivery").value = 0;
+  $("mo-discount").value = 0;
+  $("mo-pathao").checked = false;
+  $("mo-pathao-fields").classList.add("hidden");
+  $("mo-self-fields").classList.remove("hidden");
+  $("mo-result").classList.add("hidden");
+  $("mo-save").classList.remove("hidden");
+  renderManualItems();
+}
+$("manual-order-new").onclick = async () => {
+  resetManualOrder();
+  $("manual-order-modal").classList.remove("hidden");
+  try { await loadManualProducts(); } catch (error) { toast("Could not load products: " + error.message); }
+};
+$("mo-cancel").onclick = () => $("manual-order-modal").classList.add("hidden");
+$("mo-product").onchange = refreshManualSizes;
+$("mo-items").onclick = event => {
+  const button = event.target.closest("[data-mo-remove]");
+  if (!button) return;
+  manualItems.splice(Number(button.dataset.moRemove), 1);
+  renderManualItems();
+};
+$("mo-add-item").onclick = () => {
+  const product = manualProducts[$("mo-product").value];
+  const qty = Number.parseInt($("mo-qty").value, 10);
+  if (!product) return toast("Select a product.");
+  if (!(qty >= 1 && qty <= 20)) return toast("Enter a valid quantity.");
+  let size = "";
+  if (product.has_sizes) {
+    size = $("mo-size").value;
+    if (!size) return toast("Select a size.");
+    const stock = Number((product.product_sizes || []).find(row => row.size === size)?.stock || 0);
+    const already = manualItems.filter(item => item.id === product.id && item.size === size).reduce((sum, item) => sum + item.qty, 0);
+    if (qty + already > stock) return toast("Not enough stock for this size.");
+  } else {
+    const already = manualItems.filter(item => item.id === product.id).reduce((sum, item) => sum + item.qty, 0);
+    if (qty + already > Number(product.stock || 0)) return toast("Not enough stock.");
+  }
+  const existing = manualItems.find(item => item.id === product.id && item.size === size);
+  if (existing) existing.qty += qty;
+  else manualItems.push({ id: product.id, name: product.name, size, qty, price: Number(product.price) });
+  renderManualItems();
+};
+$("mo-pathao").onchange = async event => {
+  const enabled = event.target.checked;
+  $("mo-pathao-fields").classList.toggle("hidden", !enabled);
+  $("mo-self-fields").classList.toggle("hidden", enabled);
+  if (enabled && !$("mo-city").options.length || enabled && !$("mo-city").value) await loadManualCities();
+};
+$("mo-city").onchange = async () => {
+  manualFill($("mo-zone"), [], "Select zone");
+  manualFill($("mo-area"), [], "Select area");
+  if (!$("mo-city").value) return;
+  $("mo-zone").innerHTML = '<option value="">Loading zones…</option>';
+  try {
+    const data = await manualApi("/api/locations?type=zones&city=" + encodeURIComponent($("mo-city").value));
+    manualFill($("mo-zone"), data.items || [], "Select zone");
+  } catch (error) { toast(error.message); }
+};
+$("mo-zone").onchange = async () => {
+  manualFill($("mo-area"), [], "Select area");
+  if (!$("mo-zone").value) return;
+  try {
+    const data = await manualApi("/api/locations?type=areas&zone=" + encodeURIComponent($("mo-zone").value));
+    manualFill($("mo-area"), data.items || [], "Select area");
+  } catch (error) { toast(error.message); }
+};
+async function getAdminReceipt(orderId, phone, format) {
+  const data = await manualApi("/api/check-order", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, phone })
+  });
+  await downloadReceipt(data.order, format);
+}
+$("download-receipt").onclick = () => manualCreated && getAdminReceipt(manualCreated.orderNo, manualCreated.phone, "pdf").catch(error => toast(error.message));
+$("download-receipt-jpg").onclick = () => manualCreated && getAdminReceipt(manualCreated.orderNo, manualCreated.phone, "jpg").catch(error => toast(error.message));
+$("mo-save").onclick = async () => {
+  const name = $("mo-name").value.trim();
+  const phone = $("mo-phone").value.replace(/[\s-]/g, "").replace(/^\+?88/, "");
+  const location = $("mo-location").value.trim();
+  const createPathao = $("mo-pathao").checked;
+  if (name.length < 2) return toast("Enter the customer name.");
+  if (!/^01[3-9]\d{8}$/.test(phone)) return toast("Enter a valid 11-digit phone number.");
+  if (location.length < 3) return toast("Enter the customer location.");
+  if (!manualItems.length) return toast("Add at least one product.");
+  if (createPathao && !$("mo-city").value) return toast("Select the Pathao city.");
+  if (createPathao && !$("mo-zone").value) return toast("Select the Pathao zone.");
+
+  const button = $("mo-save");
+  button.disabled = true; button.textContent = "Creating order…";
+  try {
+    const session = (await db.auth.getSession()).data.session;
+    if (!session) throw new Error("Admin session expired. Log in again.");
+    const result = await manualApi("/api/admin-manual-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({
+        name, phone, location, createPathao,
+        deliveryCharge: Number($("mo-delivery").value || 0),
+        discount: Number($("mo-discount").value || 0),
+        city: $("mo-city").value, zone: $("mo-zone").value, area: $("mo-area").value,
+        cityName: manualSelectedText($("mo-city")), zoneName: manualSelectedText($("mo-zone")), areaName: manualSelectedText($("mo-area")),
+        items: manualItems.map(item => ({ id: item.id, size: item.size, qty: item.qty }))
+      })
+    });
+    manualCreated = { orderNo: result.orderNo, phone };
+    $("mo-order-no").textContent = result.orderNo;
+    $("mo-result").classList.remove("hidden");
+    $("mo-save").classList.add("hidden");
+    toast("Messenger order created.", true);
+    await Promise.all([loadOrders(), loadProducts()]);
+  } catch (error) { toast(error.message); }
+  finally { button.disabled = false; button.textContent = "Create order"; }
+};
+
 /* ================= ORDERS ================= */
 async function addBack(items) {
   for (const it of items || []) {
@@ -497,7 +674,7 @@ async function loadOrders() {
   $("olist").innerHTML = data.map(o => `
     <div class="order ${o.status === "new" ? "new" : ""} ${o.status === "cancelled" ? "cancelled" : ""}">
       <div style="display:flex;justify-content:space-between">
-        <b>${esc(o.customer_name)}</b>
+        <b>${esc(o.customer_name)} ${o.order_source === "messenger" ? `<span class="chip">Messenger</span>` : ""}</b>
         <span class="muted">${new Date(o.created_at).toLocaleString()}</span>
       </div>
       <div class="muted">${esc(o.phone)}</div>
@@ -506,15 +683,22 @@ async function loadOrders() {
         ${(o.items || []).map(i => `${esc(i.name)} ${i.size ? "(" + esc(i.size) + ")" : ""} x${i.qty}`).join("<br>")}
       </div>
       <div class="total-line">Subtotal ${money(o.subtotal)}${Number(o.discount_amount) ? " − Coupon " + esc(o.coupon_code) + " " + money(o.discount_amount) : ""} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
-      <div class="muted">Pathao: ${esc(o.pathao_consignment_id || "not created")} ${o.pathao_status ? "(" + esc(o.pathao_status) + ")" : ""}</div>
+      <div class="muted">Delivery: ${esc(o.delivery_method === "self_delivery" ? "Self / nearby delivery" : "Pathao")} · Pathao: ${esc(o.pathao_consignment_id || "not created")} ${o.pathao_status ? "(" + esc(o.pathao_status) + ")" : ""}</div>
       <div style="margin-top:8px">
         <span class="muted">Status: ${esc(o.status)}</span>
         ${o.status === "new" ? `<button class="mini" data-oid="${o.id}" data-act="seen">Mark as seen</button>` : ""}
         ${o.status !== "cancelled" ? `<button class="mini danger" data-oid="${o.id}" data-act="cancel">Mark cancelled</button>` : ""}
+        <button class="mini" data-receipt="${o.id}" data-phone="${esc(o.phone)}">PDF receipt</button>
       </div>
     </div>`).join("");
 }
 $("olist").onclick = async e => {
+  const receiptButton = e.target.closest("button[data-receipt]");
+  if (receiptButton) {
+    try { await getAdminReceipt(receiptButton.dataset.receipt, receiptButton.dataset.phone, "pdf"); }
+    catch (error) { toast(error.message); }
+    return;
+  }
   const b = e.target.closest("button[data-oid]");
   if (!b) return;
   const o = ordersCache[b.dataset.oid];
