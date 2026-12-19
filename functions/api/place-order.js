@@ -8,6 +8,10 @@ export async function onRequestPost({ request, env }) {
   if (!["solixbd.me", "www.solixbd.me", "solixstore.pages.dev"].includes(new URL(request.url).hostname)) {
     return json({ error: "Orders are disabled on development previews." }, 403);
   }
+  const closure = await sb(env, "/rest/v1/settings?key=eq.store_closed&select=value");
+  if (closure.ok && Array.isArray(closure.data) && closure.data[0]?.value === "true") {
+    return json({ error: "সাময়িক সময়ের জন্য অর্ডার নেওয়া বন্ধ আছে। অনুগ্রহ করে পরে চেষ্টা করুন।" }, 503);
+  }
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
 
