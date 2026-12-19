@@ -1,6 +1,45 @@
 const C = window.SOLIX_CONFIG;
 const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
 
+async function applyStoreClosure() {
+  try {
+    const { data, error } = await db.from("settings").select("value").eq("key", "store_closed").maybeSingle();
+    if (error || data?.value !== "true") return;
+
+    window.SOLIX_STORE_CLOSED = true;
+    const style = document.createElement("style");
+    style.textContent = `
+      #solix-closed-overlay{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:22px;background:radial-gradient(700px 500px at 15% 10%,rgba(245,197,66,.13),transparent 65%),radial-gradient(700px 500px at 100% 100%,rgba(214,40,57,.15),transparent 60%),rgba(5,5,9,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+      #solix-closed-overlay .sc-card{width:min(100%,480px);padding:36px 28px;text-align:center;background:linear-gradient(145deg,rgba(25,25,32,.97),rgba(13,13,18,.98));border:1px solid rgba(245,197,66,.42);border-radius:22px;box-shadow:0 24px 90px rgba(0,0,0,.58),0 0 36px rgba(245,197,66,.09);color:#fff}
+      #solix-closed-overlay .sc-brand{display:inline-flex;align-items:center;gap:9px;margin-bottom:22px;color:#f5c542;font-size:.78rem;font-weight:800;letter-spacing:.24em}
+      #solix-closed-overlay .sc-dot{width:9px;height:9px;border-radius:50%;background:#f5c542;box-shadow:0 0 16px rgba(245,197,66,.8)}
+      #solix-closed-overlay h1{margin:0 0 12px;font-size:clamp(1.5rem,5vw,2rem);line-height:1.3}
+      #solix-closed-overlay p{margin:0;color:#c8c8d0;font-size:1rem;line-height:1.8}
+      #solix-closed-overlay .sc-rule{width:54px;height:2px;margin:20px auto;background:linear-gradient(90deg,transparent,#f5c542,transparent)}
+    `;
+    document.head.appendChild(style);
+
+    const overlay = document.createElement("div");
+    overlay.id = "solix-closed-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "solix-closed-title");
+    overlay.setAttribute("tabindex", "-1");
+    overlay.innerHTML = `<section class="sc-card">
+      <div class="sc-brand"><span class="sc-dot"></span>SOLIX STORE</div>
+      <h1 id="solix-closed-title" lang="bn">সাময়িক সময়ের জন্য সাইট বন্ধ আছে</h1>
+      <div class="sc-rule"></div>
+      <p lang="bn">আমরা শিগগিরই আবার ফিরে আসব। অনুগ্রহ করে কিছুক্ষণ পর আবার দেখুন।</p>
+    </section>`;
+    for (const child of [...document.body.children]) child.inert = true;
+    document.body.appendChild(overlay);
+    document.body.style.overflow = "hidden";
+    overlay.focus();
+  } catch (e) {}
+}
+applyStoreClosure();
+
+
 const ICON_FB = `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1877F2"/><path fill="#fff" d="M13.4 24v-8.6h2.9l.45-3.4H13.4V9.9c0-.98.27-1.65 1.68-1.65h1.8V5.2c-.31-.04-1.38-.13-2.62-.13-2.6 0-4.38 1.58-4.38 4.5V12H6.9v3.4h2.98V24h3.52z"/></svg>`;
 
 const ICON_MSG = `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0099FF"/><stop offset=".6" stop-color="#A033FF"/><stop offset="1" stop-color="#FF5280"/></linearGradient></defs><path fill="url(#mg)" d="M12 1C5.9 1 1 5.6 1 11.4c0 3.2 1.5 6 3.8 7.9V23l3.5-1.9c1.2.3 2.4.5 3.7.5 6.1 0 11-4.6 11-10.4S18.1 1 12 1z"/><path fill="#fff" d="M5.2 14.6L10.1 9l3.1 2.6L18.8 9l-4.9 6-3.1-2.6z"/></svg>`;
