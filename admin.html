@@ -101,6 +101,7 @@
         <button class="tab" data-tab="offer">Offers</button>
         <button class="tab" data-tab="banner">Banner</button>
         <button class="tab" data-tab="layout">Website layout</button>
+        <button class="tab" data-tab="store">Store status</button>
         <button class="tab" id="logout">Logout</button>
       </div>
     </header>
@@ -230,6 +231,15 @@
             </div>
             <div class="layout-preview-stage"><iframe id="layout-preview" title="Read-only storefront layout preview" sandbox="allow-scripts allow-same-origin" referrerpolicy="same-origin"></iframe></div>
           </div>
+        </div>
+      </section>
+      <section id="tab-store" class="hidden">
+        <h2>Store availability</h2>
+        <div class="box" style="margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)">
+          <label class="check" style="margin-top:0;color:var(--text);font-weight:700"><input type="checkbox" id="store-closed"> Temporarily close the website</label>
+          <p class="hint">When enabled, customers will see the temporary closure message across the site, and new website orders will be paused. Your admin panel will remain available.</p>
+          <p id="store-status" class="hint" role="status" aria-live="polite">Load the current status before saving.</p>
+          <button class="btn btn-primary" id="store-save" type="button" style="margin-top:12px">Save store status</button>
         </div>
       </section>
     </main>
