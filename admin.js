@@ -104,17 +104,53 @@ function showApp() {
     .subscribe();
 }
 
+async function loadStoreStatus() {
+  const status = $("store-status");
+  status.textContent = "Loading current status…";
+  $("store-save").disabled = true;
+  const { data, error } = await db.from("settings").select("value").eq("key", "store_closed").maybeSingle();
+  if (error) {
+    status.textContent = "Could not load the current status. Try again.";
+    $("store-save").disabled = false;
+    return;
+  }
+  $("store-closed").checked = data?.value === "true";
+  status.textContent = $("store-closed").checked
+    ? "The customer website is currently closed."
+    : "The customer website is currently open.";
+  $("store-save").disabled = false;
+}
+$("store-save").onclick = async () => {
+  const button = $("store-save");
+  const status = $("store-status");
+  button.disabled = true;
+  status.textContent = "Saving…";
+  const closed = $("store-closed").checked;
+  const { error } = await db.from("settings").upsert({ key: "store_closed", value: String(closed) });
+  if (error) {
+    status.textContent = "Could not save the store status. " + error.message;
+    button.disabled = false;
+    return;
+  }
+  status.textContent = closed
+    ? "Saved. The customer website is now closed."
+    : "Saved. The customer website is now open.";
+  toast(closed ? "Website temporarily closed" : "Website reopened", true);
+  button.disabled = false;
+};
+
 document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons", "store"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();
     if (b.dataset.tab === "banner") loadBanners();
     if (b.dataset.tab === "coupons") loadCoupons();
     if (b.dataset.tab === "charts") loadChartsTab();
+    if (b.dataset.tab === "store") loadStoreStatus();
   };
 });
 
