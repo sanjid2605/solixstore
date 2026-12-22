@@ -255,17 +255,21 @@
         <form id="combo-form">
           <p id="combo-status" role="status"></p>
           <fieldset id="combo-controls" disabled>
-            <label><input type="checkbox" id="combo-active"> Enable mix &amp; match</label>
+            <label><input type="checkbox" id="combo-active"> Publish Combo Offer</label>
             <div id="combo-fields">
-              <label>Minimum items<input type="number" min="2" step="1" required id="combo-min"></label>
+              <label>Ad link name<input id="combo-slug" maxlength="60" pattern="[a-z0-9]+" placeholder="hoodies" required></label>
               <label>Discount per item (৳)<input type="number" min="1" step="1" required id="combo-off"></label>
               <label>Starts (optional, local time)<input type="datetime-local" id="combo-start"></label>
               <label>Ends (optional, local time)<input type="datetime-local" id="combo-end"></label>
             </div>
             <b>Eligible products</b>
-            <p class="hint">Any combination of sizes and designs counts. Coupons cannot be combined with this offer.</p>
+            <p class="hint">Select two products. Each combo contains one of each. Saving replaces the current offer. Coupons are excluded.</p>
             <div id="combo-list"></div>
+            <p id="pair-price" class="hint"></p>
             <button type="submit" class="btn btn-primary">Save combo</button>
+            <button type="button" class="btn" id="pair-preview">Preview</button>
+            <p><a id="pair-url" target="_blank" rel="noopener" style="overflow-wrap:anywhere"></a></p>
+            <button type="button" class="btn" id="pair-copy" hidden>Copy ad link</button>
           </fieldset>
         </form>
       </section>
@@ -448,8 +452,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=combo1"></script>
+  <script src="admin.js?v=pair2"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>
-

@@ -62,9 +62,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   let combo;
-  try { combo = await serverSavings(sb, env, orderItems); }
+  try { combo = await serverSavings(sb, env, orderItems, b.offerId); }
   catch { return json({error:"Cannot verify combo. Retry."},503); }
-  if (combo !== Number(b.expectedCombo || 0) || (combo && b.couponCode) ||
+  if ((b.offerId && !combo) || combo !== Number(b.expectedCombo || 0) || (combo && b.couponCode) ||
       (b.expectedSubtotal != null && Number(b.expectedSubtotal) !== subtotal)) {
     return json({error:"Price or combo changed. Return to cart and refresh."},409);
   }
@@ -153,4 +153,3 @@ export async function onRequestPost({ request, env }) {
 
   return json({ ok: true, orderNo: order.id.slice(0, 8).toUpperCase(), subtotal, charge, codFee, total });
 }
-

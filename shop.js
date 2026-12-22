@@ -1,10 +1,3 @@
-let comboTools, comboRule;
-async function prepareOffer() {
-  try {
-    comboTools = await import("./combo.js");
-    comboRule = await comboTools.readCombo(db);
-  } catch { comboRule = null; }
-}
 let page = 1;
 let totalPages = 1;
 let q = "";
@@ -50,7 +43,7 @@ function cardHtml(p, forceOffer) {
       ${tg ? `<span class="tag-badge${forceOffer ? " tag-offer" : ""}">${tg}</span>` : ""}
       <div class="card-body">
         <div class="card-name">${esc(p.name)}</div>
-        <div class="card-price">${money(p.price)}${old}</div>${comboTools?.badge(comboRule,p) || ""}
+        <div class="card-price">${money(p.price)}${old}</div>
       </div>
     </a>`;
 }
@@ -289,9 +282,7 @@ document.getElementById("search").addEventListener("input", e => {
   }, 350);
 });
 
-prepareOffer().then(() => {
 loadProducts();
 loadOffers();
 loadHero();
 loadSections();
-});

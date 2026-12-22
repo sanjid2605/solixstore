@@ -14,18 +14,16 @@ export function eligible(rule, item, now = Date.now()) {
 }
 
 export function savings(rule, items, now = Date.now()) {
-  const count = items.reduce((n,i) => n + (eligible(rule,i,now) ? Number(i.qty) : 0), 0);
-  return count && count >= rule.min ? count * rule.off : 0;
+  if (rule?.ids?.length !== 2 || rule.ids[0] === rule.ids[1]) return 0;
+  const counts = rule.ids.map(id => items.reduce((n,i) =>
+    n + (i.id === id && eligible(rule,i,now) ? Number(i.qty) : 0), 0));
+  return Math.min(...counts) * 2 * rule.off;
 }
 
-export function badge(rule, item) {
-  if (!eligible(rule,item)) return "";
-  return '<div style="color:#9c6300;background:#fff2cd;border-radius:8px;padding:6px 9px;margin:7px 0;font-size:.82rem;font-weight:700">Mix &amp; match · Buy '
-    + rule.min + '+ for ৳' + (Number(item.price)-rule.off) + ' each</div>';
-}
-
-export async function serverSavings(sb, env, items) {
+export async function serverSavings(sb, env, items, offerId) {
+  // A complete pair also qualifies in the regular cart.
   const result = await sb(env, "/rest/v1/settings?key=eq.quantity_combo&select=value");
   if (!result.ok) throw new Error("Cannot verify combo. Please retry.");
-  return savings(JSON.parse(result.data?.[0]?.value || "null"), items);
+  const rule = JSON.parse(result.data?.[0]?.value || "null");
+  return (!offerId || rule?.slug === offerId) ? savings(rule, items) : 0;
 }
