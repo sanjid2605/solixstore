@@ -152,6 +152,11 @@ function editPair(r=null){
 }
 $("combo-form").oninput=pairPrice;
 $("pair-reset").onclick=()=>editPair();
+function sortSavedCombos(){
+  const list=$("combo-saved"),order=$("combo-sort").value==="asc"?1:-1;
+  list.append(...Array.from(list.children).sort((a,b)=>order*(Number(a.dataset.saved)-Number(b.dataset.saved))));
+}
+$("combo-sort").onchange=sortSavedCombos;
 async function loadCombo(){
   if(comboBusy)return;
   comboBusy=$("combo-controls").disabled=true;
@@ -161,9 +166,15 @@ async function loadCombo(){
     if(products.error)throw products.error;
     $("combo-list").innerHTML=products.data.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" data-price="${Number(p.price)}">${p.image_url?'<img loading="lazy" alt="" src="'+esc(p.image_url)+'">':''}${esc(p.name)} · ${money(p.price)}</label>`).join("");
     $("combo-saved").replaceChildren();
-    for(const r of rules){
+    const itemMap=new Map(products.data.map(p=>[p.id,p]));
+    for(const [i,r] of rules.entries()){
       const row=document.createElement("article");
-      row.innerHTML=`<a target="_blank" rel="noopener" href="${storeLink("combo",r.name,r.slug)}">${esc(r.name)} ↗</a><span>${money(r.off*2)} off / pair</span><button class="mini">Edit</button><button class="mini danger">Delete</button>`;
+      row.dataset.saved=r.createdAt||r.savedOrder||i+1;
+      const thumbs=r.ids.map(id=>{
+        const p=itemMap.get(id);
+        return p?.image_url?'<img loading="lazy" alt="'+esc(p.name)+'" title="'+esc(p.name)+'" src="'+esc(p.image_url)+'">':esc(p?.name||"Unavailable");
+      }).join("");
+      row.innerHTML=`<a target="_blank" rel="noopener" href="${storeLink("combo",r.name,r.slug)}"><span class="pair-images">${thumbs}</span>${esc(r.name)} ↗</a><span>${money(r.off*2)} off / pair</span><button class="mini">Edit</button><button class="mini danger">Delete</button>`;
       row.querySelector("button").onclick=()=>{editPair(r);$("combo-form").scrollIntoView({block:"start"});};
       row.querySelector(".danger").onclick=async()=>{
         if(comboBusy||!confirm("Delete "+r.name+"? The original products and stock will stay unchanged."))return;
@@ -179,6 +190,7 @@ async function loadCombo(){
       };
       $("combo-saved").append(row);
     }
+    sortSavedCombos();
     editPair();
     $("combo-status").textContent="Save to list a combo immediately. Open its name to view the product.";
     $("combo-controls").disabled=false;
@@ -190,7 +202,7 @@ function draftPair(){
   if(!name||!boxes.length||!Number.isInteger(off)||off<1||boxes.some(b=>Number(b.dataset.price)<=off)){
     toast("Enter a name and select products priced above the discount.");return;
   }
-  return {name,off,terms:$("combo-terms").value.trim(),active:true,slug:editingPair?.slug||crypto.randomUUID(),ids:boxes.map(b=>b.value),
+  return {name,off,...(editingPair?.savedOrder?{savedOrder:editingPair.savedOrder}:{createdAt:editingPair?.createdAt||Date.now()}),terms:$("combo-terms").value.trim(),active:true,slug:editingPair?.slug||crypto.randomUUID(),ids:boxes.map(b=>b.value),
     tags:[...$("combo-tags").querySelectorAll("input:checked")].map(b=>b.value),
     start:$("keep-dates").checked?editingPair?.start:null,end:$("keep-dates").checked?editingPair?.end:null};
 }

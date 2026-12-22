@@ -1,7 +1,7 @@
 import {readCombo,live,savings} from "./combo.js?v=offers3";
 const detail=document.getElementById("pair-detail");
 function art(images){
-  return `<div class="duo-art">${images.map(i=>`<img src="${esc(i.image)}" alt="${esc(i.name)}">`).join("<strong>+</strong>")}<b>Combo Offer</b></div>`;
+  return `<div class="duo-art" style="--designs:${images.length}">${images.map(i=>`<img src="${esc(i.image)}" alt="${esc(i.name)}">`).join("<strong>+</strong>")}<b>Combo Offer</b></div>`;
 }
 function price(regular,discount){
   return `<s>${money(regular)}</s> <strong>${money(regular-discount)}</strong>`;
@@ -16,11 +16,10 @@ export async function catalog(){
   }
   return rules.flatMap(r=>{
     const list=r.ids.map(id=>products.get(id)).filter(p=>p&&!p.is_stock_out && p.price>r.off && p.total_stock>=(r.ids.length===1?2:1)).sort((a,b)=>a.price-b.price);
-    if(r.ids.length===1 && list.length)list.push(list[0]);
-    if(list.length<2)return [];
-    const regular=Number(list[0].price)+Number(list[1].price);
+    if(list.length<(r.ids.length===1?1:2))return [];
+    const regular=Number(list[0].price)+Number((list[1]||list[0]).price);
     return [{name:r.name+" Combo Offer "+list.map(p=>p.name).join(" "),tags:r.tags,comboCard:
-      `<a class="card duo-card" href="${storeLink("combo",r.name,r.slug)}">${art(list.slice(0,2))}
+      `<a class="card duo-card" href="${storeLink("combo",r.name,r.slug)}">${art(list.slice(0,3))}
       <div class="card-body"><div class="card-name">${esc(r.name)}</div>
       <div class="card-price">${list.length>2?"From ":""}${price(regular,2*r.off)}</div></div></a>`}];
   });
@@ -37,19 +36,21 @@ async function show(){
     variants:(p.has_sizes?p.product_sizes:[{size:"",stock:p.stock}]).filter(v=>v.stock>0).sort((a,b)=>["S","M","L","XL","XXL"].indexOf(a.size)-["S","M","L","XL","XXL"].indexOf(b.size))
   })).filter(p=>p.variants.reduce((n,v)=>n+v.stock,0)>=(single?2:1)).sort((a,b)=>a.price-b.price);
   if(products.length<(single?1:2))throw Error();
-  const shown=single?[products[0],products[0]]:products.slice(0,2);
-  const base=shown[0].price+shown[1].price;
+  const base=products[0].price+(products[1]||products[0]).price;
   document.title=rule.name+" | SOLIX";
   if(!preview)updateListingLink("combo",rule.name,rule.slug);
   const extra=String(rule.terms||"").split(/\r?\n/).map(t=>t.trim().replace(/^[•*-]\s+/,"")).filter(Boolean);
   detail.innerHTML=`<section class="duo"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
-    ${art(shown)}<div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
-    <p>${single?"Choose any two sizes, including the same size.":"Choose one of each design per pair."} Extra items are regular price.</p>
-    <div class="duo-options">${products.map((p,k)=>`<section>
-      <header><img alt="" src="${esc(p.image)}"><span>${esc(p.name)}</span></header>
-      ${p.variants.map((v,j)=>`<div class="duo-row" data-k="${k}" data-j="${j}"><b>${esc(v.size||"Std")}</b>
+    <div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
+    <h2>Select a pair <span lang="bn">জোড়া সিলেক্ট করুন</span></h2>
+    <p lang="bn">${single?"একই ডিজাইনের যেকোনো সাইজ থেকে অন্তত ২টি নিন।":"প্রতি জোড়ায় দুই ভিন্ন ডিজাইন থেকে ১টি করে নিন।"} ২, ৪, ৬…</p>
+    <div class="duo-options">${products.map((p,k)=>`<section aria-label="Design ${k+1}">
+      <img class="design-photo" alt="${esc(p.name)}" src="${esc(p.image)}">
+      <div class="sizes">
+      ${p.variants.map((v,j)=>`<div class="size duo-row" data-k="${k}" data-j="${j}"><b>${esc(v.size||"Std")}</b>
        <button disabled aria-label="Remove ${esc(v.size)} from design ${k+1}" data-d="-1">−</button><output>0</output>
        <button aria-label="Add ${esc(v.size)} to design ${k+1}" data-d="1">+</button></div>`).join("")}
+      </div>
     </section>`).join("")}</div>
     <details class="pair-terms">
       <summary>Terms &amp; Conditions <span lang="bn">শর্তাবলি</span></summary>
@@ -74,8 +75,7 @@ async function show(){
       plus.disabled=line.qty>=Math.min(20,v.stock);
       const out=row.querySelector("output");
       out.textContent=line.qty;
-      row.classList.toggle("picked",line.qty>0);
-      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)out.animate([{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:180});
+      row.classList.toggle("selected",line.qty>0);
       update();
     };
   }

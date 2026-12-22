@@ -254,11 +254,17 @@
         #tab-combo .btn-primary{background:#f7ce57;color:#191713}
         #tab-combo .danger{background:#962c39}
         #combo-list img{width:46px;height:52px;object-fit:contain;background:white;border-radius:6px}
+        #combo-saved a{display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:min(100%,230px)}
+        #combo-saved .pair-images{display:flex;gap:5px;flex-wrap:wrap}
+        #combo-saved img{width:64px;height:68px;background:white;object-fit:contain;border-radius:8px}
+        .pair-sort{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+        #combo-sort{width:auto;color:white;background:#1d1d29;border:1px solid #57576b;padding:10px;border-radius:10px}
         #combo-fields input{width:100%;box-sizing:border-box}
       </style>
       <section id="tab-combo" class="hidden">
         <h2>Combo offers</h2>
         <p id="combo-status" role="status"></p>
+        <label class="pair-sort">Sort by <select id="combo-sort"><option value="desc">Latest to oldest</option><option value="asc">Oldest to latest</option></select></label>
         <div id="combo-saved"></div>
         <form id="combo-form">
           <fieldset id="combo-controls" disabled>
@@ -466,7 +472,7 @@
   <script src="/links.js?v=1"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=links4"></script>
+  <script src="admin.js?v=rows5"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>
