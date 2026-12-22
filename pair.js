@@ -18,7 +18,7 @@ export async function catalog(){
     const list=r.ids.map(id=>products.get(id)).filter(p=>p&&!p.is_stock_out && p.price>r.off && p.total_stock>=(r.ids.length===1?2:1)).sort((a,b)=>a.price-b.price);
     if(list.length<(r.ids.length===1?1:2))return [];
     const regular=Number(list[0].price)+Number((list[1]||list[0]).price);
-    return [{id:"combo:"+r.slug,name:r.name+" Combo Offer "+list.map(p=>p.name).join(" "),tags:r.tags,comboCard:
+    return [{id:"combo:"+r.slug,designIds:list.map(p=>p.id),name:r.name+" Combo Offer "+list.map(p=>p.name).join(" "),tags:r.tags,comboCard:
       `<a data-product="combo:${esc(r.slug)}" class="card duo-card" href="${storeLink("combo",r.name,r.slug)}">${art(list.slice(0,3))}
       <div class="card-body"><div class="card-name">${esc(r.name)}</div>
       <div class="card-price">${list.length>2?"From ":""}${price(regular,2*r.off)}</div></div></a>`}];
@@ -93,6 +93,7 @@ async function show(){
     thumbs[i]?.scrollIntoView({block:"nearest",inline:"nearest"});
     detail.querySelector(".gallery").scrollIntoView({block:"center"});
   });
+  if(!preview)window.showSimilar?.(products,"combo:"+rule.slug,catalog);
   const policy=detail.querySelector("#pair-policy");
   detail.querySelector(".pair-terms").onclick=()=>{
     policy.showModal();

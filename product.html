@@ -10,12 +10,20 @@
   <link rel="apple-touch-icon" href="favicon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="extra.css?v=cartonly2">
+  <link rel="stylesheet" href="/pair.css?v=gallery7">
+  <style>
+    #similar{margin:32px 0 18px;border-top:1px solid var(--line);padding:24px 0 12px}
+    #similar h2{font-size:1.32rem;margin:0 0 16px}
+    #similar .card{min-width:0;opacity:1;transform:none}
+    #similar .img-wrap img{object-fit:contain}
+    @media(max-width:640px){main.container:has(#similar:not([hidden])) .product{padding-bottom:0}#similar{margin-top:22px;padding-bottom:96px}}
+  </style>
 </head>
 <body>
   <div id="header"></div>
   <main class="container">
     <div id="product" class="product"></div>
-    <div id="similar" class="hidden" style="padding-bottom:90px"></div>
+    <section id="similar" hidden aria-labelledby="related-title"></section>
   </main>
   <div id="footer"></div>
 
@@ -23,6 +31,7 @@
   <script src="/links.js?v=1"></script>
   <script src="config.js"></script>
   <script src="common.js"></script>
-  <script src="product.js?v=cartonly2"></script>
+  <script src="/similar.js?v=related10"></script>
+  <script src="product.js?v=related10"></script>
 </body>
 </html>
