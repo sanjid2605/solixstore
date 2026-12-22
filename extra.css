@@ -47,3 +47,10 @@
 .sc-tbl th,.sc-tbl td{padding:11px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}
 .sc-tbl th{color:#b4b4c0;font-size:.78rem;text-transform:uppercase;letter-spacing:.5px}
 .sc-tbl td:first-child{font-weight:800;color:#ffd24d}
+
+.unit-picker{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-top:20px}
+.unit-picker .qty{margin:0;gap:2px;padding:3px;background:#1d1d29;border:1px solid #ffffff38;border-radius:12px}
+.unit-picker .qty button{width:40px;height:38px;color:white;background:#ffffff12;font-size:21px}
+.unit-picker .qty button:disabled{opacity:.35;cursor:default}
+.unit-picker output{min-width:36px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+#unit-note{color:var(--muted);font-size:14px}

@@ -8,6 +8,7 @@ let P = null;
 let images = [];
 let stockBySize = {};
 let selectedSize = null;
+let quantity = 1;
 let chart = null;
 
 function totalStock() {
@@ -73,6 +74,15 @@ function render() {
       <h1>${esc(P.name)}</h1>
       <div class="price">${money(P.price)}${old}</div>
       ${sizeBlock}
+      <div class="unit-picker" role="group" aria-label="Quantity">
+        <strong>Quantity</strong>
+        <div class="qty">
+          <button type="button" id="unit-minus" aria-label="Decrease quantity">−</button>
+          <output id="unit-count" aria-live="polite">1</output>
+          <button type="button" id="unit-plus" aria-label="Increase quantity">+</button>
+        </div>
+        <span id="unit-note"></span>
+      </div>
       <div class="total-stock">${out ? `<span class="stock-out-text">Stock Out</span>` : `Total Stock: ${totalStock()}`}</div>
       <div class="actions">
         <button class="btn btn-ghost" id="add" ${out ? "disabled" : ""}>Add to Cart</button>
@@ -90,16 +100,22 @@ function render() {
 
   root.querySelectorAll(".size").forEach(b => {
     b.onclick = () => {
-      selectedSize = b.dataset.size;
+      if(selectedSize!==b.dataset.size){
+        selectedSize = b.dataset.size;
+        resetQuantity();
+      }
       root.querySelectorAll(".size").forEach(x => x.classList.remove("selected"));
       b.classList.add("selected");
     };
   });
 
+  document.getElementById("unit-minus").onclick=()=>{quantity--;syncQuantity();};
+  document.getElementById("unit-plus").onclick=()=>{quantity++;syncQuantity();};
+  resetQuantity();
   const scBtn = document.getElementById("sc-open");
   if (scBtn) scBtn.onclick = openChart;
 
-  document.getElementById("add").onclick = () => { if (addToCart()) showToast("Added to cart", true); };
+  document.getElementById("add").onclick = () => { if (addToCart()) {showToast("Cart updated", true);syncQuantity();} };
   document.getElementById("buy").onclick = buyNow;
 }
 
@@ -175,25 +191,36 @@ function cartLine(items) {
   return { size, line: items.find(i => i.id === P.id && i.size === size) };
 }
 
+function resetQuantity(){
+  quantity=Number(cartLine(Cart.get()).line?.qty)||1;
+  syncQuantity();
+}
+function syncQuantity(){
+  const ready=!isOut()&&(!P.has_sizes||!!selectedSize);
+  const limit=ready?Math.min(20,availableNow()):0;
+  quantity=Math.max(1,Math.min(quantity,limit));
+  const existing=cartLine(Cart.get()).line;
+  document.getElementById("unit-minus").disabled=!ready||quantity<=1;
+  document.getElementById("unit-plus").disabled=!ready||quantity>=limit;
+  document.getElementById("unit-count").textContent=ready?quantity:"–";
+  document.getElementById("unit-note").textContent=!ready?(isOut()?"Out of stock":"Select a size first"):
+    [selectedSize,existing?existing.qty+" in cart":"",quantity===limit?"Limit reached":""].filter(Boolean).join(" · ");
+  document.getElementById("add").textContent=existing?"Update Cart":"Add to Cart";
+}
 function addToCart() {
   if (!sizeOk()) return false;
   const items = Cart.get();
   const { size, line } = cartLine(items);
-  const max = availableNow();
-  const have = line ? line.qty : 0;
-  if (max <= 0) { showToast("Out of stock"); return false; }
-  if (have + 1 > max) { showToast("Only " + max + " available for this size"); return false; }
-  if (line) line.qty++;
-  else items.push({ id: P.id, name: P.name, image: images[0] || "", size, qty: 1, price: Number(P.price) });
+  const max = Math.min(20,availableNow());
+  if (isOut() || quantity<1 || quantity>max) { showToast("Check available stock"); return false; }
+  const added=quantity-Number(line?.qty||0);
+  if (line) line.qty=quantity;
+  else items.push({ id:P.id,name:P.name,image:images[0]||"",size,qty:quantity,price:Number(P.price) });
   Cart.save(items);
-  track("add_to_cart", { value: P.price, items: [{ id: P.id, name: P.name, price: Number(P.price), qty: 1 }] });
+  if(added>0)track("add_to_cart",{value:Number(P.price)*added,items:[{id:P.id,name:P.name,price:Number(P.price),qty:added}]});
   return true;
 }
-
 function buyNow() {
-  if (!sizeOk()) return;
-  const { line } = cartLine(Cart.get());
-  if (line || addToCart()) location.href = "/cart.html";
+  if (addToCart()) location.href = "/cart.html";
 }
-
 load();

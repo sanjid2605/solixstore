@@ -54,7 +54,7 @@ function render() {
         <div class="qty">
           <button data-act="minus" data-i="${idx}">−</button>
           <span>${i.qty}</span>
-          <button data-act="plus" data-i="${idx}" ${i.qty >= i.max ? "disabled" : ""}>+</button>
+          <button data-act="plus" data-i="${idx}" ${i.qty >= Math.min(i.max,20) ? "disabled" : ""}>+</button>
         </div>
       </div>
       <div style="text-align:right">
@@ -70,7 +70,7 @@ function render() {
   root.querySelectorAll("button[data-act]").forEach(b => {
     b.onclick = () => {
       const i = Number(b.dataset.i);
-      if (b.dataset.act === "plus" && items[i].qty < items[i].max) items[i].qty++;
+      if (b.dataset.act === "plus" && items[i].qty < Math.min(items[i].max,20)) items[i].qty++;
       if (b.dataset.act === "minus") items[i].qty--;
       if (b.dataset.act === "remove" || items[i].qty <= 0) items.splice(i, 1);
       Cart.save(items);
