@@ -1,7 +1,7 @@
 let comboTools, comboRule;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=offers3");
+    comboTools = await import("./combo.js?v=basket9");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }
@@ -18,6 +18,7 @@ async function loadCart() {
     db.from("product_sizes").select("product_id,size,stock").in("product_id", ids)
   ]);
 
+  if(pr.error||sz.error){root.innerHTML='<p class="empty">Could not verify stock. <a href="/cart">Retry</a></p>';return;}
   const prod = {};
   (pr.data || []).forEach(p => { prod[p.id] = p; });
   const sizeStock = {};
@@ -44,13 +45,19 @@ function render() {
   }
   const total = items.reduce((n, i) => n + i.price * i.qty, 0);
 
-  const discount = comboTools?.savings(comboRule,items) || 0;
+  if(!comboTools||!comboRule){root.innerHTML='<p class="empty">Could not check offers. <a href="/cart">Retry</a></p>';return;}
+  const {discount,groups,rows}=comboTools.cartPricing(comboRule,items);
+  function labels(row){
+    return row.groups.map(({group:g,qty})=>`<span class="deal-label">Combo #${g.number} · ${qty} × −${money(g.off)}</span>`).join("")+
+      (row.remaining?`<span class="plain-label">Regular price × ${row.remaining}</span>`:"");
+  }
   root.innerHTML = items.map((i, idx) => `
     <div class="cart-item">
       ${i.image ? `<img src="${esc(i.image)}" alt="">` : `<div></div>`}
       <div>
         <div style="font-weight:600">${esc(i.name)}</div>
         <div style="color:var(--muted);font-size:.85rem">${i.size ? "Size: " + esc(i.size) : ""}</div>
+        <div class="cart-labels">${labels(rows[idx])}</div>
         <div class="qty">
           <button data-act="minus" data-i="${idx}">−</button>
           <span>${i.qty}</span>
@@ -63,9 +70,10 @@ function render() {
       </div>
     </div>`).join("") + `
     <div class="cart-total"><span>Subtotal</span><span>${money(total)}</span></div>
-    ${discount ? `<div class="cart-total"><span>Combo Offer</span><span>−${money(discount)}</span></div>
+    ${discount ? `<div class="discount-list">${groups.map(g=>`<div><span>Combo #${g.number} · ${esc(g.name)} · ${g.pairs} pair${g.pairs>1?"s":""}</span><strong>−${money(2*g.pairs*g.off)}</strong></div>`).join("")}</div>
+    <div class="cart-total"><span>Total discount</span><span>−${money(discount)}</span></div>
     <div class="cart-total"><span>After discount</span><span>${money(total-discount)}</span></div>` : ""}
-    <a class="btn btn-primary" style="display:block;text-align:center" href="checkout.html">Checkout</a>`;
+    <a class="btn btn-primary" style="display:block;text-align:center" href="checkout.html">Checkout</a><a class="keep-shopping" href="/">Continue shopping</a>`;
 
   root.querySelectorAll("button[data-act]").forEach(b => {
     b.onclick = () => {

@@ -1,7 +1,7 @@
-let comboTools, comboRule;
+let comboTools, comboRule, pricing;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=offers3");
+    comboTools = await import("./combo.js?v=basket9");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }
@@ -17,7 +17,9 @@ if (!items.length) {
   root.innerHTML = `<p class="empty">Your cart is empty.<br><br><a class="btn btn-primary" style="display:inline-block;padding:12px 24px" href="index.html">Shop now</a></p>`;
 } else {
 prepareOffer().then(() => {
-  const discount = comboTools?.savings(comboRule,items,offerId) || 0;
+  if(!comboTools||!comboRule){root.innerHTML='<p class="empty">Could not check offers. <a href="/cart">Return to cart</a></p>';return;}
+  pricing=comboTools.cartPricing(comboRule,items,offerId);
+  const discount=pricing.discount;
   if (offerId && (!discount || discount !== Number(sessionStorage.getItem("saving:"+offerId)))) {
     location.replace("/combo?id="+encodeURIComponent(offerId));
     return;
@@ -91,7 +93,7 @@ function init() {
       <p id="coupon-status" role="status" aria-live="polite">Discount applies once to eligible products. Delivery is charged separately.</p>
     </div>
     <div class="box">
-      ${items.map(i => `<div class="line"><span>${esc(i.name)}${i.size ? " (" + esc(i.size) + ")" : ""} x${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join("")}
+      ${items.map((i,k) => `<div class="line"><span>${esc(i.name)}${i.size ? " (" + esc(i.size) + ")" : ""} x${i.qty}${pricing.rows[k].groups.map(p=>`<small style="display:block;color:var(--accent)">Combo #${p.group.number} × ${p.qty} · −${money(p.qty*p.group.off)}</small>`).join("")}</span><span>${money(i.price * i.qty)}</span></div>`).join("")}
       <div class="line" style="border-top:1px solid var(--line);padding-top:8px"><span>Subtotal</span><span id="t-sub"></span></div>
       <div class="line" id="discount-line" hidden><span>Coupon discount</span><span id="t-discount"></span></div>
       <div class="line"><span>Delivery charge</span><span id="t-del"></span></div>

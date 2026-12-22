@@ -1,4 +1,4 @@
-import {readCombo,live,savings} from "./combo.js?v=offers3";
+import {readCombo,live,savings,mergeCombo} from "./combo.js?v=basket9";
 const detail=document.getElementById("pair-detail");
 function art(images){
   return `<div class="duo-art" style="--designs:${images.length}">${images.map(i=>`<img src="${esc(i.image)}" alt="${esc(i.name)}">`).join("<strong>+</strong>")}<b>Combo Offer</b></div>`;
@@ -76,7 +76,7 @@ async function show(){
         ${extra.length?'<h3>অতিরিক্ত শর্ত</h3><ul>'+extra.map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul>':""}
       </div>
     </dialog>
-    <footer class="actions"><div role="status"></div><button class="duo-buy btn btn-primary" disabled>Buy combo</button></footer></div></section>`;
+    <footer class="actions"><div role="status"></div><button class="duo-buy btn btn-primary" disabled>Add to Cart</button></footer></div></section>`;
   const thumbs=[...detail.querySelectorAll(".thumbs button")];
   function selectSlide(index){
     if(!slides[index])return;
@@ -103,22 +103,32 @@ async function show(){
     if(e.target===policy)policy.close();
   };
   const buy=detail.querySelector(".duo-buy"), status=detail.querySelector("[role=status]");
-  const lines=[];
+  const lines=[],limits=new Map();
+  const inCart=line=>Number(Cart.get().find(i=>i.id===line.id&&(i.size||"")===(line.size||""))?.qty||0);
+  const refreshers=[];
   for(const row of detail.querySelectorAll(".duo-row")){
     const {variants,...item}=products[row.dataset.k],v=variants[row.dataset.j];
     const line={...item,size:v.size,qty:0};
     lines.push(line);
     const [minus,plus]=row.querySelectorAll("button");
-    for(const button of [minus,plus])button.onclick=()=>{
-      line.qty+=Number(button.dataset.d);
+    limits.set(item.id+"|"+(v.size||""),v.stock);
+    const refresh=()=>{
+      const available=Math.max(0,Math.min(20,v.stock)-inCart(line));
       minus.disabled=line.qty===0;
-      plus.disabled=line.qty>=Math.min(20,v.stock);
+      plus.disabled=line.qty>=available;
       const out=row.querySelector("output");
       out.textContent=line.qty;
       row.classList.toggle("selected",line.qty>0);
+    };
+    refreshers.push(refresh);
+    refresh();
+    for(const button of [minus,plus])button.onclick=()=>{
+      line.qty+=Number(button.dataset.d);
+      refresh();
       update();
     };
   }
+  window.addEventListener("pageshow",()=>refreshers.forEach(fn=>fn()));
   function update(){
     const selected=lines.filter(i=>i.qty),count=selected.reduce((n,i)=>n+i.qty,0);
     const total=selected.reduce((n,i)=>n+i.qty*i.price,0),discount=savings([rule],selected);
@@ -134,9 +144,17 @@ async function show(){
   buy.onclick=()=>{
     const {selected,discount}=update();
     if(buy.disabled)return;
-    sessionStorage.setItem("pair:"+rule.slug,JSON.stringify(selected));
-    sessionStorage.setItem("saving:"+rule.slug,String(discount));
-    location.href="/checkout?combo="+encodeURIComponent(rule.slug);
+    try{
+      const merged=mergeCombo(Cart.get(),selected,rule.slug,limits);
+      Cart.save(merged);
+    }catch(error){showToast(error.message);return;}
+    const added=selected.map(i=>({...i}));
+    for(const line of lines)line.qty=0;
+    refreshers.forEach(fn=>fn());
+    update();
+    status.innerHTML='Added to cart · <a href="/cart" style="color:var(--accent);text-decoration:underline">View Cart →</a>';
+    showToast("Added to cart",true);
+    track("add_to_cart",{value:added.reduce((n,i)=>n+i.qty*i.price,0)-discount,items:added});
   };
 }
 if(detail)show().catch(()=>detail.innerHTML='<p class="empty">Combo unavailable. <a href="/">Shop products</a></p>');

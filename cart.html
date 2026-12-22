@@ -7,6 +7,17 @@
  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
   <link rel="stylesheet" href="style.css">
+  <style>
+    .cart-labels{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0;font-size:13px}
+    .deal-label,.plain-label{padding:4px 8px;border-radius:7px;font-weight:600}
+    .deal-label{background:#42351a;color:#ffdf83}
+    .plain-label{color:#c9cad7;background:#262633}
+    .discount-list{display:grid;gap:10px;margin:8px 0;padding:14px;border:1px solid #353642;background:#17171f;border-radius:12px}
+    .discount-list>div{display:flex;justify-content:space-between;gap:12px;font-size:14px;overflow-wrap:anywhere}
+    .discount-list strong{color:#87ecc0;white-space:nowrap}
+    .cart-item>div{min-width:0;overflow-wrap:anywhere}
+    .keep-shopping{display:block;text-align:center;padding:16px;text-decoration:underline}
+  </style>
 </head>
 <body>
   <div id="header"></div>
@@ -19,6 +30,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="common.js"></script>
-  <script src="cart.js?v=qty1"></script>
+  <script src="cart.js?v=basket9"></script>
 </body>
 </html>
