@@ -101,6 +101,7 @@
         <button class="tab" data-tab="offer">Offers</button>
         <button class="tab" data-tab="banner">Banner</button>
         <button class="tab" data-tab="layout">Website layout</button>
+        <button class="tab" data-tab="combo">Combo offers</button>
         <button class="tab" data-tab="store">Store status</button>
         <button class="tab" id="logout">Logout</button>
       </div>
@@ -233,13 +234,48 @@
           </div>
         </div>
       </section>
+      <style>
+        #store-closed{appearance:none;display:inline-block;box-sizing:border-box;width:52px;height:30px;flex:none;padding:3px;border:0;border-radius:24px;background:#64748b;cursor:pointer;transition:background .2s}
+        #store-closed:before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:white;box-shadow:0 1px 4px #0004;transition:transform .2s}
+        #store-closed:checked{background:#d44a36}
+        #store-closed:checked:before{transform:translateX(22px)}
+        #store-closed:focus-visible{outline:3px solid #e4aa23;outline-offset:3px}
+        #store-closed:disabled{opacity:.55;cursor:wait}
+        @media(prefers-reduced-motion:reduce){#store-closed,#store-closed:before{transition:none}}
+        #combo-form{max-width:760px;background:var(--panel);padding:18px;border:1px solid var(--line);border-radius:16px;margin-top:14px}
+        #combo-form fieldset{border:0;padding:0;margin:0;min-width:0}
+        #combo-list{max-height:280px;overflow:auto;margin:12px 0}
+        #combo-list label{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+        #combo-form input[type=checkbox]{width:18px;height:18px;flex:none;vertical-align:middle}
+        #combo-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:18px 0}
+        #combo-fields input{width:100%;box-sizing:border-box}
+      </style>
+      <section id="tab-combo" class="hidden">
+        <h2>Combo offers</h2>
+        <form id="combo-form">
+          <p id="combo-status" role="status"></p>
+          <fieldset id="combo-controls" disabled>
+            <label><input type="checkbox" id="combo-active"> Enable mix &amp; match</label>
+            <div id="combo-fields">
+              <label>Minimum items<input type="number" min="2" step="1" required id="combo-min"></label>
+              <label>Discount per item (৳)<input type="number" min="1" step="1" required id="combo-off"></label>
+              <label>Starts (optional, local time)<input type="datetime-local" id="combo-start"></label>
+              <label>Ends (optional, local time)<input type="datetime-local" id="combo-end"></label>
+            </div>
+            <b>Eligible products</b>
+            <p class="hint">Any combination of sizes and designs counts. Coupons cannot be combined with this offer.</p>
+            <div id="combo-list"></div>
+            <button type="submit" class="btn btn-primary">Save combo</button>
+          </fieldset>
+        </form>
+      </section>
       <section id="tab-store" class="hidden">
         <h2>Store availability</h2>
         <div class="box" style="margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)">
-          <label class="check" style="margin-top:0;color:var(--text);font-weight:700"><input type="checkbox" id="store-closed"> Temporarily close the website</label>
+          <label class="check" style="margin-top:0;color:var(--text);font-weight:700"><input type="checkbox" id="store-closed" role="switch" disabled> Temporarily close the website</label>
           <p class="hint">When enabled, customers will see the temporary closure message across the site, and new website orders will be paused. Your admin panel will remain available.</p>
-          <p id="store-status" class="hint" role="status" aria-live="polite">Load the current status before saving.</p>
-          <button class="btn btn-primary" id="store-save" type="button" style="margin-top:12px">Save store status</button>
+          <p id="store-status" class="hint" role="status" aria-live="polite">Loading…</p>
+
         </div>
       </section>
     </main>
@@ -412,7 +448,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=manual-orders1"></script>
+  <script src="admin.js?v=combo1"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { serverSavings } from "../../combo.js";
 import { pathao, json, getPricing, sb, cartWeightKg } from "../_lib/pathao.js";
 
 const SIZES = ["S", "M", "L", "XL", "XXL"];
@@ -83,7 +84,11 @@ export async function onRequestPost({ request, env }) {
     quantity += selected.qty;
   }
 
-  const discount = Math.round(Math.max(0, Number(body.discount) || 0) * 100) / 100;
+  let combo;
+  try { combo = await serverSavings(sb, env, orderItems); }
+  catch { return json({error:"Cannot verify combo. Retry."},503); }
+  if (combo !== Number(body.expectedCombo || 0)) return json({error:"Combo changed. Reopen the order form."},409);
+  const discount = combo || Math.round(Math.max(0, Number(body.discount) || 0) * 100) / 100;
   if (discount > subtotal) return json({ error: "Discount cannot exceed the product subtotal." }, 400);
 
   const weight = await cartWeightKg(env, selections);

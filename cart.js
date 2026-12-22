@@ -1,3 +1,10 @@
+let comboTools, comboRule;
+async function prepareOffer() {
+  try {
+    comboTools = await import("./combo.js");
+    comboRule = await comboTools.readCombo(db);
+  } catch { comboRule = null; }
+}
 const root = document.getElementById("cart");
 let items = [];
 
@@ -37,6 +44,8 @@ function render() {
   }
   const total = items.reduce((n, i) => n + i.price * i.qty, 0);
 
+  const discount = comboTools?.savings(comboRule,items) || 0;
+  const hint = items.find(i=>comboTools?.eligible(comboRule,i));
   root.innerHTML = items.map((i, idx) => `
     <div class="cart-item">
       ${i.image ? `<img src="${esc(i.image)}" alt="">` : `<div></div>`}
@@ -55,6 +64,8 @@ function render() {
       </div>
     </div>`).join("") + `
     <div class="cart-total"><span>Subtotal</span><span>${money(total)}</span></div>
+    ${discount ? `<div class="cart-total"><span>Combo discount</span><span>−${money(discount)}</span></div>
+    <div class="cart-total"><span>After discount</span><span>${money(total-discount)}</span></div>` : hint ? comboTools.badge(comboRule,hint) : ""}
     <a class="btn btn-primary" style="display:block;text-align:center" href="checkout.html">Checkout</a>`;
 
   root.querySelectorAll("button[data-act]").forEach(b => {
@@ -69,4 +80,6 @@ function render() {
   });
 }
 
+prepareOffer().then(() => {
 loadCart();
+});

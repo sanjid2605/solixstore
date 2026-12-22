@@ -104,52 +104,97 @@ function showApp() {
     .subscribe();
 }
 
-async function loadStoreStatus() {
+const storeSwitch = $("store-closed");
+let storeBusy = false;
+async function loadStoreStatus(save = false) {
+  if (storeBusy) return;
+  storeBusy = storeSwitch.disabled = true;
   const status = $("store-status");
-  status.textContent = "Loading current status…";
-  $("store-save").disabled = true;
-  const { data, error } = await db.from("settings").select("value").eq("key", "store_closed").maybeSingle();
-  if (error) {
-    status.textContent = "Could not load the current status. Try again.";
-    $("store-save").disabled = false;
-    return;
-  }
-  $("store-closed").checked = data?.value === "true";
-  status.textContent = $("store-closed").checked
-    ? "The customer website is currently closed."
-    : "The customer website is currently open.";
-  $("store-save").disabled = false;
+  status.textContent = save ? "Saving…" : "Loading…";
+  try {
+    const table = db.from("settings");
+    const query = save
+      ? table.upsert({key:"store_closed",value:String(storeSwitch.checked)}).select("value").single()
+      : table.select("value").eq("key","store_closed").maybeSingle();
+    const {data,error} = await query;
+    if (error) throw error;
+    storeSwitch.checked = data?.value === "true";
+    status.textContent = storeSwitch.checked ? "ON · Website closed" : "OFF · Website open";
+    storeSwitch.disabled = false;
+  } catch {
+    if (save) storeSwitch.checked = !storeSwitch.checked;
+    status.textContent = "Status unconfirmed. Reopen this tab to refresh.";
+  } finally { storeBusy = false; }
 }
-$("store-save").onclick = async () => {
-  const button = $("store-save");
-  const status = $("store-status");
-  button.disabled = true;
-  status.textContent = "Saving…";
-  const closed = $("store-closed").checked;
-  const { error } = await db.from("settings").upsert({ key: "store_closed", value: String(closed) });
-  if (error) {
-    status.textContent = "Could not save the store status. " + error.message;
-    button.disabled = false;
-    return;
-  }
-  status.textContent = closed
-    ? "Saved. The customer website is now closed."
-    : "Saved. The customer website is now open.";
-  toast(closed ? "Website temporarily closed" : "Website reopened", true);
-  button.disabled = false;
+storeSwitch.onchange = () => loadStoreStatus(true);
+
+const comboModule = import("./combo.js");
+let comboBusy = false;
+function localTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+async function loadCombo() {
+  if (comboBusy) return;
+  comboBusy = $("combo-controls").disabled = true;
+  $("combo-status").textContent = "Loading…";
+  try {
+    const [rule, products] = await Promise.all([
+      (await comboModule).readCombo(db), db.from("products").select("id,name,price").order("name")
+    ]);
+    if (products.error) throw products.error;
+    $("combo-active").checked = !!rule?.active;
+    $("combo-min").value = rule?.min ?? 2;
+    $("combo-off").value = rule?.off ?? 100;
+    for (const key of ["start","end"]) $("combo-"+key).value = localTime(rule?.[key]);
+    $("combo-list").replaceChildren();
+    for (const p of products.data) {
+      const label = document.createElement("label"), box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = p.id;
+      box.dataset.price = p.price;
+      box.checked = !!rule?.ids?.includes(p.id);
+      label.append(box, p.name + " · " + money(p.price));
+      $("combo-list").append(label);
+    }
+    $("combo-status").textContent = "Discount applies automatically to every eligible item once the minimum is reached.";
+    $("combo-controls").disabled = false;
+  } catch { $("combo-status").textContent = "Unable to load offer. Reopen this tab to retry."; }
+  finally { comboBusy = false; }
+}
+$("combo-form").onsubmit = async event => {
+  event.preventDefault();
+  if (comboBusy) return;
+  const selected = [...$("combo-list").querySelectorAll("input:checked")];
+  const date = key => $("combo-"+key).value ? new Date($("combo-"+key).value).toISOString() : null;
+  const rule = {active:$("combo-active").checked, min:Number($("combo-min").value),
+    off:Number($("combo-off").value), ids:selected.map(b=>b.value), start:date("start"), end:date("end")};
+  if (rule.active && (!selected.length || selected.some(b=>Number(b.dataset.price)<=rule.off)))
+    return toast("Select products priced above the discount.");
+  if (rule.start && rule.end && rule.end <= rule.start) return toast("End must be after start.");
+  comboBusy = $("combo-controls").disabled = true;
+  try {
+    const {error} = await db.from("settings").upsert({key:"quantity_combo",value:JSON.stringify(rule)}).select("key").single();
+    if (error) throw error;
+    $("combo-status").textContent = rule.active ? "Saved · Enabled for the selected dates" : "Saved · Disabled";
+    toast("Combo saved",true);
+  } catch { $("combo-status").textContent = "Save failed. Please retry."; }
+  finally { comboBusy = $("combo-controls").disabled = false; }
 };
 
 document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons", "store"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons", "combo", "store"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();
     if (b.dataset.tab === "banner") loadBanners();
     if (b.dataset.tab === "coupons") loadCoupons();
     if (b.dataset.tab === "charts") loadChartsTab();
+    if (b.dataset.tab === "combo") loadCombo();
     if (b.dataset.tab === "store") loadStoreStatus();
   };
 });
@@ -509,7 +554,7 @@ $("r-save").onclick = async () => {
 };
 
 /* ================= MANUAL / MESSENGER ORDERS ================= */
-let manualProducts = {};
+let manualProducts = {}, manualRule, manualCombo = 0, manualCalculator;
 let manualItems = [];
 let manualCreated = null;
 
@@ -528,7 +573,11 @@ async function manualApi(url, options) {
 }
 function renderManualItems() {
   const subtotal = manualItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  $("mo-subtotal").textContent = money(subtotal);
+  manualCombo = manualCalculator?.savings(manualRule, manualItems) || 0;
+  const field = $("mo-discount");
+  if (manualCombo || field.disabled) field.value = manualCombo;
+  field.disabled = !!manualCombo;
+  $("mo-subtotal").textContent = money(subtotal) + (manualCombo ? " − Combo " + money(manualCombo) : "");
   $("mo-items").innerHTML = manualItems.length ? manualItems.map((item, index) => `
     <div class="manual-line">
       <span><b>${esc(item.name)}</b>${item.size ? " (" + esc(item.size) + ")" : ""}</span>
@@ -582,7 +631,12 @@ function resetManualOrder() {
 $("manual-order-new").onclick = async () => {
   resetManualOrder();
   $("manual-order-modal").classList.remove("hidden");
-  try { await loadManualProducts(); } catch (error) { toast("Could not load products: " + error.message); }
+  try {
+    manualCalculator = await comboModule;
+    manualRule = await manualCalculator.readCombo(db);
+    await loadManualProducts();
+    renderManualItems();
+  } catch (error) { toast("Could not load products: " + error.message); }
 };
 $("mo-cancel").onclick = () => $("manual-order-modal").classList.add("hidden");
 $("mo-product").onchange = refreshManualSizes;
@@ -669,7 +723,7 @@ $("mo-save").onclick = async () => {
       body: JSON.stringify({
         name, phone, location, createPathao,
         deliveryCharge: Number($("mo-delivery").value || 0),
-        discount: Number($("mo-discount").value || 0),
+        expectedCombo: manualCombo, discount: Number($("mo-discount").value || 0),
         city: $("mo-city").value, zone: $("mo-zone").value, area: $("mo-area").value,
         cityName: manualSelectedText($("mo-city")), zoneName: manualSelectedText($("mo-zone")), areaName: manualSelectedText($("mo-area")),
         items: manualItems.map(item => ({ id: item.id, size: item.size, qty: item.qty }))
@@ -718,7 +772,7 @@ async function loadOrders() {
       <div style="margin-top:8px">
         ${(o.items || []).map(i => `${esc(i.name)} ${i.size ? "(" + esc(i.size) + ")" : ""} x${i.qty}`).join("<br>")}
       </div>
-      <div class="total-line">Subtotal ${money(o.subtotal)}${Number(o.discount_amount) ? " − Coupon " + esc(o.coupon_code) + " " + money(o.discount_amount) : ""} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
+      <div class="total-line">Subtotal ${money(o.subtotal)}${Number(o.discount_amount) ? " − " + (o.coupon_code ? "Coupon " + esc(o.coupon_code) : "Discount") + " " + money(o.discount_amount) : ""} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
       <div class="muted">Delivery: ${esc(o.delivery_method === "self_delivery" ? "Self / nearby delivery" : "Pathao")} · Pathao: ${esc(o.pathao_consignment_id || "not created")} ${o.pathao_status ? "(" + esc(o.pathao_status) + ")" : ""}</div>
       <div style="margin-top:8px">
         <span class="muted">Status: ${esc(o.status)}</span>

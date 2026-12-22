@@ -1,3 +1,10 @@
+let comboTools, comboRule;
+async function prepareOffer() {
+  try {
+    comboTools = await import("./combo.js");
+    comboRule = await comboTools.readCombo(db);
+  } catch { comboRule = null; }
+}
 const root = document.getElementById("checkout");
 let items = Cart.get();
 let charge = null;
@@ -7,7 +14,20 @@ let appliedCoupon = null;
 if (!items.length) {
   root.innerHTML = `<p class="empty">Your cart is empty.<br><br><a class="btn btn-primary" style="display:inline-block;padding:12px 24px" href="index.html">Shop now</a></p>`;
 } else {
+prepareOffer().then(() => {
+  const discount = comboTools?.savings(comboRule,items) || 0;
+  if (discount) appliedCoupon = {subtotal:subtotal(),discount,combo:true};
   init();
+  if (discount) {
+    const box = document.querySelector(".coupon-box");
+    for (const child of box.children) child.style.display = "none";
+    $("coupon-code").disabled = true;
+    const note = document.createElement("strong");
+    note.textContent = "Combo applied · You save " + money(discount) + ". Coupons cannot be combined.";
+    box.append(note);
+    $("discount-line").firstElementChild.textContent = "Combo discount";
+  }
+});
 }
 
 function subtotal() { return items.reduce((n, i) => n + i.price * i.qty, 0); }
@@ -158,6 +178,7 @@ function init() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, address,
+          expectedCombo: appliedCoupon?.combo ? appliedCoupon.discount : 0, expectedSubtotal: subtotal(),
           couponCode: appliedCoupon?.code || "", expectedDiscount: appliedCoupon?.discount || 0,
           city: city.value, zone: zone.value, area: area.value,
           cityName: selText(city), zoneName: selText(zone), areaName: selText(area),
@@ -186,7 +207,7 @@ function init() {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";
       $("coupon-apply").disabled = false; $("coupon-remove").disabled = false;
-      if (/stock|available/i.test(e.message)) setTimeout(() => { location.href = "cart.html"; }, 2500);
+      if (/stock|available|combo changed/i.test(e.message)) setTimeout(() => { location.href = "cart.html"; }, 2500);
     }
   };
 }

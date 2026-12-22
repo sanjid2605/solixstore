@@ -1,3 +1,10 @@
+let comboTools, comboRule;
+async function prepareOffer() {
+  try {
+    comboTools = await import("./combo.js");
+    comboRule = await comboTools.readCombo(db);
+  } catch { comboRule = null; }
+}
 const pid = new URLSearchParams(location.search).get("id");
 const root = document.getElementById("product");
 const similarBox = document.getElementById("similar");
@@ -70,7 +77,7 @@ function render() {
     </div>
     <div class="info">
       <h1>${esc(P.name)}</h1>
-      <div class="price">${money(P.price)}${old}</div>
+      <div class="price">${money(P.price)}${old}</div>${comboTools?.badge(comboRule,P) || ""}
       ${sizeBlock}
       <div class="total-stock">${out ? `<span class="stock-out-text">Stock Out</span>` : `Total Stock: ${totalStock()}`}</div>
       <div class="actions">
@@ -134,7 +141,7 @@ function simCard(p) {
       ${out ? `<span class="badge-out">Stock Out</span>` : ""}
       <div class="card-body">
         <div class="card-name">${esc(p.name)}</div>
-        <div class="card-price">${money(p.price)}${old}</div>
+        <div class="card-price">${money(p.price)}${old}</div>${comboTools?.badge(comboRule,p) || ""}
       </div>
     </a>`;
 }
@@ -195,4 +202,6 @@ function buyNow() {
   if (line || addToCart()) location.href = "cart.html";
 }
 
+prepareOffer().then(() => {
 load();
+});

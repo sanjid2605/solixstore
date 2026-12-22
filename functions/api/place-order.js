@@ -1,3 +1,4 @@
+import { serverSavings } from "../../combo.js";
 import { couponDiscount } from "../_lib/coupons.js";
 import { pathao, json, getPricing, sb, cartWeightKg } from "../_lib/pathao.js";
 
@@ -60,8 +61,15 @@ export async function onRequestPost({ request, env }) {
     totalQty += l.qty;
   }
 
+  let combo;
+  try { combo = await serverSavings(sb, env, orderItems); }
+  catch { return json({error:"Cannot verify combo. Retry."},503); }
+  if (combo !== Number(b.expectedCombo || 0) || (combo && b.couponCode) ||
+      (b.expectedSubtotal != null && Number(b.expectedSubtotal) !== subtotal)) {
+    return json({error:"Price or combo changed. Return to cart and refresh."},409);
+  }
   let coupon;
-  try { coupon = await couponDiscount(env, b.couponCode, orderItems); }
+  try { coupon = combo ? {code:null,discount:combo} : await couponDiscount(env, b.couponCode, orderItems); }
   catch (e) { return json({ error: e.message }, 400); }
   if (b.couponCode && Number(b.expectedDiscount) !== coupon.discount) {
     return json({ error: "Coupon discount changed. Remove and apply the coupon again." }, 409);
