@@ -142,6 +142,7 @@ function editPair(r=null){
   $("combo-mode").textContent=r?"Edit combo":"New combo";
   $("combo-name").value=r?.name||"Combo Offer";
   $("combo-off").value=r?.off||100;
+  $("combo-terms").value=r?.terms||"";
   $("legacy-dates").hidden=!(r?.start||r?.end);
   $("keep-dates").checked=!$("legacy-dates").hidden;
   $("legacy-dates").querySelector("span").textContent=[r?.start,r?.end].filter(Boolean).map(v=>new Date(v).toLocaleString()).join(" – ");
@@ -162,7 +163,7 @@ async function loadCombo(){
     $("combo-saved").replaceChildren();
     for(const r of rules){
       const row=document.createElement("article");
-      row.innerHTML=`<a target="_blank" rel="noopener" href="/combo?id=${encodeURIComponent(r.slug)}">${esc(r.name)} ↗</a><span>${money(r.off*2)} off / pair</span><button class="mini">Edit</button><button class="mini danger">Delete</button>`;
+      row.innerHTML=`<a target="_blank" rel="noopener" href="${storeLink("combo",r.name,r.slug)}">${esc(r.name)} ↗</a><span>${money(r.off*2)} off / pair</span><button class="mini">Edit</button><button class="mini danger">Delete</button>`;
       row.querySelector("button").onclick=()=>{editPair(r);$("combo-form").scrollIntoView({block:"start"});};
       row.querySelector(".danger").onclick=async()=>{
         if(comboBusy||!confirm("Delete "+r.name+"? The original products and stock will stay unchanged."))return;
@@ -189,7 +190,7 @@ function draftPair(){
   if(!name||!boxes.length||!Number.isInteger(off)||off<1||boxes.some(b=>Number(b.dataset.price)<=off)){
     toast("Enter a name and select products priced above the discount.");return;
   }
-  return {name,off,active:true,slug:editingPair?.slug||crypto.randomUUID(),ids:boxes.map(b=>b.value),
+  return {name,off,terms:$("combo-terms").value.trim(),active:true,slug:editingPair?.slug||crypto.randomUUID(),ids:boxes.map(b=>b.value),
     tags:[...$("combo-tags").querySelectorAll("input:checked")].map(b=>b.value),
     start:$("keep-dates").checked?editingPair?.start:null,end:$("keep-dates").checked?editingPair?.end:null};
 }

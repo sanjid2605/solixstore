@@ -20,14 +20,14 @@ export async function catalog(){
     if(list.length<2)return [];
     const regular=Number(list[0].price)+Number(list[1].price);
     return [{name:r.name+" Combo Offer "+list.map(p=>p.name).join(" "),tags:r.tags,comboCard:
-      `<a class="card duo-card" href="/combo?id=${encodeURIComponent(r.slug)}">${art(list.slice(0,2))}
+      `<a class="card duo-card" href="${storeLink("combo",r.name,r.slug)}">${art(list.slice(0,2))}
       <div class="card-body"><div class="card-name">${esc(r.name)}</div>
       <div class="card-price">${list.length>2?"From ":""}${price(regular,2*r.off)}</div></div></a>`}];
   });
 }
 async function show(){
   const params=new URLSearchParams(location.search), preview=params.has("preview");
-  const rule=preview?JSON.parse(sessionStorage.getItem("pair-preview")):(await readCombo(db)).find(r=>r.slug===params.get("id"));
+  const rule=preview?JSON.parse(sessionStorage.getItem("pair-preview")):(await readCombo(db)).find(r=>r.slug===listingId());
   if(!rule||!live(rule))throw Error();
   const {data,error}=await db.from("products").select("id,name,price,stock,has_sizes,is_stock_out,product_sizes(size,stock),product_images(position,url)").in("id",rule.ids);
   if(error)throw error;
@@ -40,6 +40,8 @@ async function show(){
   const shown=single?[products[0],products[0]]:products.slice(0,2);
   const base=shown[0].price+shown[1].price;
   document.title=rule.name+" | SOLIX";
+  if(!preview)updateListingLink("combo",rule.name,rule.slug);
+  const extra=String(rule.terms||"").split(/\r?\n/).map(t=>t.trim().replace(/^[•*-]\s+/,"")).filter(Boolean);
   detail.innerHTML=`<section class="duo"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
     ${art(shown)}<div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
     <p>${single?"Choose any two sizes, including the same size.":"Choose one of each design per pair."} Extra items are regular price.</p>
@@ -49,6 +51,15 @@ async function show(){
        <button disabled aria-label="Remove ${esc(v.size)} from design ${k+1}" data-d="-1">−</button><output>0</output>
        <button aria-label="Add ${esc(v.size)} to design ${k+1}" data-d="1">+</button></div>`).join("")}
     </section>`).join("")}</div>
+    <details class="pair-terms">
+      <summary>Terms &amp; Conditions <span lang="bn">শর্তাবলি</span></summary>
+      <ul lang="bn">
+        <li>জোড়া ছাড়া কম্বো ছাড় প্রযোজ্য নয়। প্রতি পূর্ণ জোড়ায় ${money(rule.off*2)} ছাড় পাবেন।</li>
+        <li>${single?"একই ডিজাইনের দুটি পণ্য নিন।":"প্রতি জোড়ায় দুটি ভিন্ন ডিজাইন থেকে একটি করে পণ্য নিন।"} স্টক অনুযায়ী একই বা ভিন্ন সাইজ বেছে নিতে পারেন।</li>
+        <li>২, ৪, ৬ বা ৮টি পণ্য জোড়া মিলিয়ে নিলে যথাক্রমে ১, ২, ৩ বা ৪ জোড়ায় ছাড় পাবেন। জোড়ার বাইরে থাকা পণ্যে নিয়মিত দাম প্রযোজ্য।</li>
+        ${extra.map(t=>"<li>"+esc(t)+"</li>").join("")}
+      </ul>
+    </details>
     <footer><div role="status"></div><button class="duo-buy" disabled>Buy combo</button></footer></section>`;
   const buy=detail.querySelector(".duo-buy"), status=detail.querySelector("[role=status]");
   const lines=[];

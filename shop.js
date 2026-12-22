@@ -29,7 +29,7 @@ function dbg(m) {
   b.textContent += m + "\n";
 }
 
-const comboCards=import("./pair.js?v=offers3").then(m=>m.catalog()).catch(()=>[]);
+const comboCards=import("./pair.js?v=links4").then(m=>m.catalog()).catch(()=>[]);
 function cardHtml(p, forceOffer) {
   if(p.comboCard)return p.comboCard;
   const out = p.is_stock_out || Number(p.total_stock) <= 0;
@@ -37,7 +37,7 @@ function cardHtml(p, forceOffer) {
     ? `<span class="old">${money(p.original_price)}</span>` : "";
   const tg = forceOffer ? "OFFER" : "";
   return `
-    <a class="card ${out ? "is-out" : ""}" href="product.html?id=${p.id}">
+    <a class="card ${out ? "is-out" : ""}" href="${storeLink("product",p.name,p.id)}">
       <div class="img-wrap">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
       </div>

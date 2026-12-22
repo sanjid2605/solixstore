@@ -27,3 +27,13 @@
 @media(max-width:370px){.duo-row{grid-template-columns:1fr 26px 18px 26px;font-size:12px}.duo-options{gap:5px}}
 @media(prefers-reduced-motion:no-preference){.duo,.duo-card{animation:duo-in .32s ease-out}.duo button:active{transform:scale(.91)}.duo-art img{transition:transform .35s}.duo-card:hover img{transform:scale(1.045)}}
 @keyframes duo-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.pair-terms{margin:16px 0;background:#f6f7fa;color:#182437;border-radius:12px;border:1px solid #dde2ea}
+.pair-terms summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:13px;font-weight:650;list-style:none}
+.pair-terms summary::-webkit-details-marker{display:none}
+.pair-terms summary span{color:#475569;font-size:13px}
+.pair-terms summary:after{content:"+";margin-left:auto;font-size:19px;line-height:1}
+.pair-terms[open] summary:after{content:"−"}
+.pair-terms ul{list-style:disc;margin:0;padding:0 16px 14px 32px;line-height:1.65;overflow-wrap:anywhere}
+.pair-terms li+li{margin-top:6px}
+@media(prefers-reduced-motion:no-preference){.pair-terms[open] ul{animation:duo-in .2s ease-out}}

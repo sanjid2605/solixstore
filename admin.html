@@ -267,6 +267,10 @@
               <label>Product name<input id="combo-name" maxlength="90" required></label>
               <label>Discount per item (৳)<input type="number" min="1" step="1" required id="combo-off"></label>
             </div>
+            <label style="display:grid;gap:6px;margin:12px 0">Additional Terms &amp; Conditions
+              <small>জোড়া ও সাইজের নিয়ম স্বয়ংক্রিয়ভাবে দেখাবে। বাড়তি শর্ত প্রতি লাইনে একটি করে লিখুন।</small>
+              <textarea id="combo-terms" rows="4" maxlength="2000" style="padding:12px;border-radius:10px;background:white;color:#172033;font:inherit;resize:vertical;min-width:0"></textarea>
+            </label>
             <div id="combo-tags">
               <label><input type="checkbox" value="new"> New Arrival</label>
               <label><input type="checkbox" value="top"> Top Selling</label>
@@ -459,9 +463,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="/links.js?v=1"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=offers3"></script>
+  <script src="admin.js?v=links4"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>

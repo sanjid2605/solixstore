@@ -1,4 +1,4 @@
-const pid = new URLSearchParams(location.search).get("id");
+const pid = listingId();
 const root = document.getElementById("product");
 const similarBox = document.getElementById("similar");
 const SIZES = ["S", "M", "L", "XL", "XXL"];
@@ -29,6 +29,7 @@ async function load() {
 
   if (p.error || !p.data) { root.innerHTML = `<p class="empty">Product not found.</p>`; return; }
   P = p.data;
+  updateListingLink("product",P.name,P.id);
   images = (im.data || []).map(i => i.url);
   (sz.data || []).forEach(r => { stockBySize[r.size] = r.stock; });
   document.title = P.name + " | SOLIX";
@@ -129,7 +130,7 @@ function simCard(p) {
   const old = p.original_price && Number(p.original_price) > Number(p.price)
     ? `<span class="old">${money(p.original_price)}</span>` : "";
   return `
-    <a class="card ${out ? "is-out" : ""}" href="product.html?id=${p.id}">
+    <a class="card ${out ? "is-out" : ""}" href="${storeLink("product",p.name,p.id)}">
       <div class="img-wrap">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}</div>
       ${out ? `<span class="badge-out">Stock Out</span>` : ""}
       <div class="card-body">
@@ -192,7 +193,7 @@ function addToCart() {
 function buyNow() {
   if (!sizeOk()) return;
   const { line } = cartLine(Cart.get());
-  if (line || addToCart()) location.href = "cart.html";
+  if (line || addToCart()) location.href = "/cart.html";
 }
 
 load();
