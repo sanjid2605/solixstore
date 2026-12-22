@@ -40,11 +40,19 @@ async function show(){
   document.title=rule.name+" | SOLIX";
   if(!preview)updateListingLink("combo",rule.name,rule.slug);
   const extra=String(rule.terms||"").split(/\r?\n/).map(t=>t.trim().replace(/^[•*-]\s+/,"")).filter(Boolean);
-  detail.innerHTML=`<section class="duo"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
-    <div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
+  const slides=products.flatMap((p,k)=>data.find(d=>d.id===p.id).product_images
+    .filter(i=>i.url).map((i,n)=>({src:i.url,k,n,name:p.name}))).sort((a,b)=>a.n-b.n);
+  const photo=(slide)=>`<img src="${esc(slide.src)}" alt="${esc(slide.name)}">`;
+  detail.innerHTML=`<section class="product duo">
+    <div class="gallery">
+      <div class="main-img">${slides.length?photo(slides[0]):"Photo unavailable"}</div>
+      ${slides.length>1?`<div class="thumbs">${slides.map((slide,i)=>`<button type="button" aria-label="View design ${slide.k+1}, photo ${slide.n+1}" aria-pressed="${i===0}" class="${i===0?"active":""}">${photo(slide)}</button>`).join("")}</div>`:""}
+    </div>
+    <div class="info"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
+    <div class="price duo-price"></div>
     <h2>Select a pair <span lang="bn">জোড়া সিলেক্ট করুন</span></h2>
     <div class="duo-options">${products.map((p,k)=>`<section aria-label="Design ${k+1}">
-      <img class="design-photo" alt="${esc(p.name)}" src="${esc(p.image)}">
+      <button class="design-photo" type="button" aria-label="Show design ${k+1} in gallery"><img alt="" src="${esc(p.image)}"></button>
       <div class="sizes">
       ${p.variants.map((v,j)=>`<div class="size duo-row" data-k="${k}" data-j="${j}"><b>${esc(v.size||"Std")}</b>
        <button disabled aria-label="Remove ${esc(v.size)} from design ${k+1}" data-d="-1">−</button><output>0</output>
@@ -68,7 +76,23 @@ async function show(){
         ${extra.length?'<h3>অতিরিক্ত শর্ত</h3><ul>'+extra.map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul>':""}
       </div>
     </dialog>
-    <footer><div role="status"></div><button class="duo-buy" disabled>Buy combo</button></footer></section>`;
+    <footer class="actions"><div role="status"></div><button class="duo-buy btn btn-primary" disabled>Buy combo</button></footer></div></section>`;
+  const thumbs=[...detail.querySelectorAll(".thumbs button")];
+  function selectSlide(index){
+    if(!slides[index])return;
+    detail.querySelector(".main-img").innerHTML=photo(slides[index]);
+    thumbs.forEach((b,i)=>{
+      b.classList.toggle("active",index===i);
+      b.setAttribute("aria-pressed",String(index===i));
+    });
+  }
+  thumbs.forEach((b,i)=>b.onclick=()=>selectSlide(i));
+  detail.querySelectorAll(".design-photo").forEach((b,k)=>b.onclick=()=>{
+    const i=slides.findIndex(s=>s.k===k);
+    selectSlide(i);
+    thumbs[i]?.scrollIntoView({block:"nearest",inline:"nearest"});
+    detail.querySelector(".gallery").scrollIntoView({block:"center"});
+  });
   const policy=detail.querySelector("#pair-policy");
   detail.querySelector(".pair-terms").onclick=()=>{
     policy.showModal();
@@ -99,8 +123,10 @@ async function show(){
     const selected=lines.filter(i=>i.qty),count=selected.reduce((n,i)=>n+i.qty,0);
     const total=selected.reduce((n,i)=>n+i.qty*i.price,0),discount=savings([rule],selected);
     const pairs=discount/(2*rule.off);
+    const regular=discount?total:base, saving=discount||rule.off*2;
+    detail.querySelector(".duo-price").innerHTML=`${!discount&&products.length>2?"From ":""}${money(regular-saving)} <span class="old">${money(regular)}</span><small>Save ${money(saving)}${discount?"":" / pair"}</small>`;
     status.innerHTML=selected.length>20?"Select up to 20 size options":!discount?(single?"Select at least 2 items":"Select 2 different designs"):
-      `${count} items · ${pairs} pair${pairs===1?"":"s"} · Save ${money(discount)}<br>${price(total,discount)}`;
+      `${count} items · ${pairs} pair${pairs===1?"":"s"} · ${money(total-discount)}`;
     buy.disabled=!!preview||!discount||selected.length>20;
     return {selected,discount};
   }
