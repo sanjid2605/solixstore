@@ -1,7 +1,7 @@
 let comboTools, comboRule;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=pair2");
+    comboTools = await import("./combo.js?v=offers3");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }

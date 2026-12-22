@@ -248,28 +248,37 @@
         #combo-list label{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
         #combo-form input[type=checkbox]{width:18px;height:18px;flex:none;vertical-align:middle}
         #combo-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:18px 0}
+        #combo-saved article,#combo-tags{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+        #combo-saved a{color:inherit;font-weight:700;flex:1;min-width:150px;overflow-wrap:anywhere}
+        #tab-combo .btn,#tab-combo .mini{background:#203658;color:white;border:1px solid #64748b;border-radius:10px;padding:10px 14px;cursor:pointer}
+        #tab-combo .btn-primary{background:#f7ce57;color:#191713}
+        #tab-combo .danger{background:#962c39}
+        #combo-list img{width:46px;height:52px;object-fit:contain;background:white;border-radius:6px}
         #combo-fields input{width:100%;box-sizing:border-box}
       </style>
       <section id="tab-combo" class="hidden">
         <h2>Combo offers</h2>
+        <p id="combo-status" role="status"></p>
+        <div id="combo-saved"></div>
         <form id="combo-form">
-          <p id="combo-status" role="status"></p>
           <fieldset id="combo-controls" disabled>
-            <label><input type="checkbox" id="combo-active"> Publish Combo Offer</label>
+            <h3 id="combo-mode">New combo</h3>
             <div id="combo-fields">
-              <label>Ad link name<input id="combo-slug" maxlength="60" pattern="[a-z0-9]+" placeholder="hoodies" required></label>
+              <label>Product name<input id="combo-name" maxlength="90" required></label>
               <label>Discount per item (৳)<input type="number" min="1" step="1" required id="combo-off"></label>
-              <label>Starts (optional, local time)<input type="datetime-local" id="combo-start"></label>
-              <label>Ends (optional, local time)<input type="datetime-local" id="combo-end"></label>
             </div>
-            <b>Eligible products</b>
-            <p class="hint">Select two products. Each combo contains one of each. Saving replaces the current offer. Coupons are excluded.</p>
+            <div id="combo-tags">
+              <label><input type="checkbox" value="new"> New Arrival</label>
+              <label><input type="checkbox" value="top"> Top Selling</label>
+              <label><input type="checkbox" value="featured"> Featured</label>
+            </div>
+            <p class="hint">Select one design for same-design pairs, or multiple designs for pairs of different designs.</p>
             <div id="combo-list"></div>
             <p id="pair-price" class="hint"></p>
+            <label id="legacy-dates" hidden><input type="checkbox" id="keep-dates"> Keep existing schedule <span></span></label>
             <button type="submit" class="btn btn-primary">Save combo</button>
             <button type="button" class="btn" id="pair-preview">Preview</button>
-            <p><a id="pair-url" target="_blank" rel="noopener" style="overflow-wrap:anywhere"></a></p>
-            <button type="button" class="btn" id="pair-copy" hidden>Copy ad link</button>
+            <button type="button" class="btn" id="pair-reset">New combo</button>
           </fieldset>
         </form>
       </section>
@@ -452,7 +461,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=pair2"></script>
+  <script src="admin.js?v=offers3"></script>
   <script src="layout.js?v=2"></script>
 </body>
 </html>

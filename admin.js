@@ -128,86 +128,90 @@ async function loadStoreStatus(save = false) {
 }
 storeSwitch.onchange = () => loadStoreStatus(true);
 
-const comboModule = import("./combo.js?v=pair2");
-let comboBusy = false;
-function localTime(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+const comboModule = import("./combo.js?v=offers3");
+let editingPair=null, comboBusy=false;
+const pairBoxes=()=>[...$("combo-list").querySelectorAll("input:checked")];
+function pairPrice(){
+  const boxes=pairBoxes(), off=Number($("combo-off").value);
+  const prices=boxes.map(b=>Number(b.dataset.price)).sort((a,b)=>a-b);
+  const regular=prices[0]+(prices[1]??prices[0]);
+  $("pair-price").textContent=!boxes.length?"Select products":(boxes.length>2?"From ":"")+money(regular)+" → "+money(regular-2*off)+" per pair";
 }
-async function loadCombo() {
-  if (comboBusy) return;
-  comboBusy = $("combo-controls").disabled = true;
-  $("combo-status").textContent = "Loading…";
-  try {
-    const [rule, products] = await Promise.all([
-      (await comboModule).readCombo(db), db.from("products").select("id,name,price").order("name")
-    ]);
-    if (products.error) throw products.error;
-    $("combo-active").checked = !!rule?.active;
-    $("combo-slug").value = rule?.slug || crypto.randomUUID().slice(0,8);
-    pairLink(rule);
-    $("combo-off").value = rule?.off ?? 100;
-    for (const key of ["start","end"]) $("combo-"+key).value = localTime(rule?.[key]);
-    $("combo-list").replaceChildren();
-    for (const p of products.data) {
-      const label = document.createElement("label"), box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = p.id;
-      box.dataset.price = p.price;
-      box.checked = !!rule?.ids?.includes(p.id);
-      label.append(box, p.name + " · " + money(p.price));
-      $("combo-list").append(label);
+function editPair(r=null){
+  editingPair=r;
+  $("combo-mode").textContent=r?"Edit combo":"New combo";
+  $("combo-name").value=r?.name||"Combo Offer";
+  $("combo-off").value=r?.off||100;
+  $("legacy-dates").hidden=!(r?.start||r?.end);
+  $("keep-dates").checked=!$("legacy-dates").hidden;
+  $("legacy-dates").querySelector("span").textContent=[r?.start,r?.end].filter(Boolean).map(v=>new Date(v).toLocaleString()).join(" – ");
+  for(const box of $("combo-list").querySelectorAll("input")) box.checked=!!r?.ids.includes(box.value);
+  for(const box of $("combo-tags").querySelectorAll("input")) box.checked=!!r?.tags.includes(box.value);
+  pairPrice();
+}
+$("combo-form").oninput=pairPrice;
+$("pair-reset").onclick=()=>editPair();
+async function loadCombo(){
+  if(comboBusy)return;
+  comboBusy=$("combo-controls").disabled=true;
+  $("combo-status").textContent="Loading…";
+  try{
+    const [rules,products]=await Promise.all([(await comboModule).readCombo(db),db.from("product_list").select("id,name,price,image_url").order("name")]);
+    if(products.error)throw products.error;
+    $("combo-list").innerHTML=products.data.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" data-price="${Number(p.price)}">${p.image_url?'<img loading="lazy" alt="" src="'+esc(p.image_url)+'">':''}${esc(p.name)} · ${money(p.price)}</label>`).join("");
+    $("combo-saved").replaceChildren();
+    for(const r of rules){
+      const row=document.createElement("article");
+      row.innerHTML=`<a target="_blank" rel="noopener" href="/combo?id=${encodeURIComponent(r.slug)}">${esc(r.name)} ↗</a><span>${money(r.off*2)} off / pair</span><button class="mini">Edit</button><button class="mini danger">Delete</button>`;
+      row.querySelector("button").onclick=()=>{editPair(r);$("combo-form").scrollIntoView({block:"start"});};
+      row.querySelector(".danger").onclick=async()=>{
+        if(comboBusy||!confirm("Delete "+r.name+"? The original products and stock will stay unchanged."))return;
+        comboBusy=$("combo-controls").disabled=true;
+        try{
+          const {error}=await db.from("settings").delete().eq("key",r.key).select("key").single();
+          if(error)throw error;
+          row.remove();
+          if(editingPair?.key===r.key)editPair();
+          toast("Combo deleted",true);
+        }catch{toast("Could not delete combo");}
+        finally{comboBusy=$("combo-controls").disabled=false;}
+      };
+      $("combo-saved").append(row);
     }
-    $("combo-status").textContent = "One of each design per pair. Unpaired items stay at regular price.";
-    pairPrice();
-    $("combo-controls").disabled = false;
-  } catch { $("combo-status").textContent = "Unable to load offer. Reopen this tab to retry."; }
-  finally { comboBusy = false; }
+    editPair();
+    $("combo-status").textContent="Save to list a combo immediately. Open its name to view the product.";
+    $("combo-controls").disabled=false;
+  }catch{$("combo-status").textContent="Could not load combos. Reopen this tab to retry.";}
+  finally{comboBusy=false;}
 }
-function pairLink(rule) {
-  const link = $("pair-url");
-  link.removeAttribute("href");
-  link.textContent = "";
-  $("pair-copy").hidden = !rule?.active;
-  if (rule?.active) link.textContent = link.href = location.origin + "/combo?id=" + encodeURIComponent(rule.slug);
+function draftPair(){
+  const boxes=pairBoxes(), off=Number($("combo-off").value), name=$("combo-name").value.trim();
+  if(!name||!boxes.length||!Number.isInteger(off)||off<1||boxes.some(b=>Number(b.dataset.price)<=off)){
+    toast("Enter a name and select products priced above the discount.");return;
+  }
+  return {name,off,active:true,slug:editingPair?.slug||crypto.randomUUID(),ids:boxes.map(b=>b.value),
+    tags:[...$("combo-tags").querySelectorAll("input:checked")].map(b=>b.value),
+    start:$("keep-dates").checked?editingPair?.start:null,end:$("keep-dates").checked?editingPair?.end:null};
 }
-$("pair-copy").onclick = async () => {
-  try { await navigator.clipboard.writeText($("pair-url").href); toast("Link copied",true); }
-  catch { toast("Copy the displayed link manually."); }
-};
-function pairPrice() {
-  const boxes = [...$("combo-list").querySelectorAll("input:checked")];
-  const total = boxes.reduce((n,b)=>n+Number(b.dataset.price),0);
-  $("pair-price").textContent = boxes.length === 2 ? money(total)+" → "+money(total-2*Number($("combo-off").value))+" per pair" : "Choose exactly two products";
-}
-$("combo-form").oninput = pairPrice;
-$("pair-preview").onclick = () => {
-  const boxes = [...$("combo-list").querySelectorAll("input:checked")];
-  const off = Number($("combo-off").value);
-  if (boxes.length!==2 || !Number.isInteger(off) || off<1 || boxes.some(b=>Number(b.dataset.price)<=off)) return toast("Choose two products and a valid discount.");
-  sessionStorage.setItem("pair-preview",JSON.stringify({ids:boxes.map(b=>b.value),active:true,min:2,off}));
+$("pair-preview").onclick=()=>{
+  const r=draftPair();if(!r)return;
+  sessionStorage.setItem("pair-preview",JSON.stringify({...r,start:null,end:null}));
   window.open("/combo?preview=1","_blank");
 };
-$("combo-form").onsubmit = async event => {
+$("combo-form").onsubmit=async event=>{
   event.preventDefault();
-  if (comboBusy) return;
-  const selected = [...$("combo-list").querySelectorAll("input:checked")];
-  const date = key => $("combo-"+key).value ? new Date($("combo-"+key).value).toISOString() : null;
-  const rule = {active:$("combo-active").checked, min:2, slug:$("combo-slug").value,
-    off:Number($("combo-off").value), ids:selected.map(b=>b.value), start:date("start"), end:date("end")};
-  if (rule.active && (selected.length !== 2 || selected.some(b=>Number(b.dataset.price)<=rule.off)))
-    return toast("Select two products priced above the discount.");
-  if (rule.start && rule.end && rule.end <= rule.start) return toast("End must be after start.");
-  comboBusy = $("combo-controls").disabled = true;
-  try {
-    const {error} = await db.from("settings").upsert({key:"quantity_combo",value:JSON.stringify(rule)}).select("key").single();
-    if (error) throw error;
-    $("combo-status").textContent = rule.active ? "Saved · Enabled for the selected dates" : "Saved · Disabled";
-    pairLink(rule);
+  if(comboBusy)return;
+  const rule=draftPair();if(!rule)return;
+  comboBusy=$("combo-controls").disabled=true;
+  try{
+    const table=db.from("settings"), value=JSON.stringify(rule);
+    const write=editingPair?table.update({value}).eq("key",editingPair.key):table.insert({key:"pair-"+rule.slug,value});
+    const {error}=await write.select("key").single();
+    if(error)throw error;
     toast("Combo saved",true);
-  } catch { $("combo-status").textContent = "Save failed. Please retry."; }
-  finally { comboBusy = $("combo-controls").disabled = false; }
+  }catch{toast("Save failed. Please retry.");return;}
+  finally{comboBusy=$("combo-controls").disabled=false;}
+  await loadCombo();
 };
 
 document.querySelectorAll(".tab[data-tab]").forEach(b => {

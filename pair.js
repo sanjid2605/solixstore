@@ -1,69 +1,89 @@
-import {readCombo, savings} from "./combo.js?v=pair2";
-const detail = document.getElementById("pair-detail");
-const host = detail || document.getElementById("pair-promo");
-const params = new URLSearchParams(location.search);
-const preview = detail && params.has("preview");
-function unavailable() {
-  if (detail) host.innerHTML = '<p class="empty">This Combo Offer is unavailable. <a href="/">Shop products</a></p>';
+import {readCombo,live,savings} from "./combo.js?v=offers3";
+const detail=document.getElementById("pair-detail");
+function art(images){
+  return `<div class="duo-art">${images.map(i=>`<img src="${esc(i.image)}" alt="${esc(i.name)}">`).join("<strong>+</strong>")}<b>Combo Offer</b></div>`;
 }
-async function show() {
-  const rule = preview ? JSON.parse(sessionStorage.getItem("pair-preview")) : await readCombo(db);
-  if (!rule?.active || !rule.slug && !preview || rule.ids.length!==2 ||
-      (detail && params.has("id") && params.get("id")!==rule.slug)) return unavailable();
-  const {data,error} = await db.from("products")
-    .select("id,name,price,stock,has_sizes,is_stock_out,product_sizes(size,stock),product_images(position,url)")
-    .in("id",rule.ids);
-  if (error || data.length!==2) return unavailable();
-  const products = rule.ids.map(id=>data.find(p=>p.id===id));
-  const items = products.map(p=>({id:p.id,name:p.name,price:Number(p.price),qty:1,
-    image:p.product_images.sort((a,b)=>a.position-b.position)[0]?.url || ""}));
-  const saving = savings(rule, items);
-  if (!saving) return unavailable();
-  const regular = items[0].price+items[1].price;
-  const choices = products.map(p=>p.is_stock_out ? [] : p.has_sizes ?
-    p.product_sizes.filter(s=>s.stock>0) : p.stock>0 ? [{size:"",stock:p.stock}] : []);
-  const soldOut = choices.some(list=>!list.length);
-  if (!detail && soldOut) return;
-  const link = document.createElement("link");
-  link.rel="stylesheet"; link.href="/pair.css"; document.head.append(link);
-  const url = "/combo?id="+encodeURIComponent(rule.slug);
-  const visual = `<div class="pair-art">
-    ${items.map(i=>`<img src="${esc(i.image)}" alt="${esc(i.name)}">`).join('<strong aria-hidden="true">+</strong>')}
-    <b>Combo Offer</b></div>`;
-  const price = `<div class="pair-cost"><s>${money(regular)}</s> <strong>${money(regular-saving)}</strong> <small>Save ${money(saving)}</small></div>`;
-  if (!detail) {
-    host.innerHTML = `<a class="pair-box" href="${url}">${visual}<div><h2>Combo Offer</h2>${price}<span class="btn btn-primary">Choose sizes →</span></div></a>`;
-    return;
+function price(regular,discount){
+  return `<s>${money(regular)}</s> <strong>${money(regular-discount)}</strong>`;
+}
+export async function catalog(){
+  const rules=(await readCombo(db)).filter(r=>live(r));
+  if(!rules.length)return [];
+  const ids=[...new Set(rules.flatMap(r=>r.ids))], products=new Map();
+  for(let i=0;i<ids.length;i+=60){
+    const {data}=await db.from("product_list").select("id,name,image_url,price,is_stock_out,total_stock").in("id",ids.slice(i,i+60));
+    for(const p of data||[])products.set(p.id,{...p,image:p.image_url});
   }
-  host.innerHTML = `<div class="pair-box">${visual}<form>
-    ${preview?'<small>PREVIEW ONLY</small>':''}<h1>Combo Offer</h1>${price}
-    ${items.map((i,k)=>`<label>${esc(i.name)}
-    <select required aria-label="Size for product ${k+1}">
-    ${products[k].has_sizes?'<option value="">Choose size</option>':''}
-    ${choices[k].map((s,j)=>`<option value="${j}">${esc(s.size||"Standard")} · ${s.stock} available</option>`).join("")}
-    </select></label><label>Quantity<input type="number" required min="1" max="20" value="1"></label>`).join("")}
-    <small>One of each makes a pair. Extra items are regular price.</small>
-    <p role="status"></p>
-    <button class="btn btn-primary" ${preview||soldOut?"disabled":""}>${soldOut?"Out of stock":"Buy combo"}</button>
-    </form></div>`;
-  const form=host.querySelector("form"), qty=[...form.querySelectorAll("input")], selects=[...form.querySelectorAll("select")];
+  return rules.flatMap(r=>{
+    const list=r.ids.map(id=>products.get(id)).filter(p=>p&&!p.is_stock_out && p.price>r.off && p.total_stock>=(r.ids.length===1?2:1)).sort((a,b)=>a.price-b.price);
+    if(r.ids.length===1 && list.length)list.push(list[0]);
+    if(list.length<2)return [];
+    const regular=Number(list[0].price)+Number(list[1].price);
+    return [{name:r.name+" Combo Offer "+list.map(p=>p.name).join(" "),tags:r.tags,comboCard:
+      `<a class="card duo-card" href="/combo?id=${encodeURIComponent(r.slug)}">${art(list.slice(0,2))}
+      <div class="card-body"><div class="card-name">${esc(r.name)}</div>
+      <div class="card-price">${list.length>2?"From ":""}${price(regular,2*r.off)}</div></div></a>`}];
+  });
+}
+async function show(){
+  const params=new URLSearchParams(location.search), preview=params.has("preview");
+  const rule=preview?JSON.parse(sessionStorage.getItem("pair-preview")):(await readCombo(db)).find(r=>r.slug===params.get("id"));
+  if(!rule||!live(rule))throw Error();
+  const {data,error}=await db.from("products").select("id,name,price,stock,has_sizes,is_stock_out,product_sizes(size,stock),product_images(position,url)").in("id",rule.ids);
+  if(error)throw error;
+  const single=rule.ids.length===1;
+  const products=rule.ids.map(id=>data.find(p=>p.id===id)).filter(p=>p&&!p.is_stock_out&&p.price>rule.off).map(p=>({
+    id:p.id,name:p.name,price:Number(p.price),image:p.product_images.sort((a,b)=>a.position-b.position)[0]?.url||"",
+    variants:(p.has_sizes?p.product_sizes:[{size:"",stock:p.stock}]).filter(v=>v.stock>0).sort((a,b)=>["S","M","L","XL","XXL"].indexOf(a.size)-["S","M","L","XL","XXL"].indexOf(b.size))
+  })).filter(p=>p.variants.reduce((n,v)=>n+v.stock,0)>=(single?2:1)).sort((a,b)=>a.price-b.price);
+  if(products.length<(single?1:2))throw Error();
+  const shown=single?[products[0],products[0]]:products.slice(0,2);
+  const base=shown[0].price+shown[1].price;
+  document.title=rule.name+" | SOLIX";
+  detail.innerHTML=`<section class="duo"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
+    ${art(shown)}<div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
+    <p>${single?"Choose any two sizes, including the same size.":"Choose one of each design per pair."} Extra items are regular price.</p>
+    <div class="duo-options">${products.map((p,k)=>`<section>
+      <header><img alt="" src="${esc(p.image)}"><span>${esc(p.name)}</span></header>
+      ${p.variants.map((v,j)=>`<div class="duo-row" data-k="${k}" data-j="${j}"><b>${esc(v.size||"Std")}</b>
+       <button disabled aria-label="Remove ${esc(v.size)} from design ${k+1}" data-d="-1">−</button><output>0</output>
+       <button aria-label="Add ${esc(v.size)} to design ${k+1}" data-d="1">+</button></div>`).join("")}
+    </section>`).join("")}</div>
+    <footer><div role="status"></div><button class="duo-buy" disabled>Buy combo</button></footer></section>`;
+  const buy=detail.querySelector(".duo-buy"), status=detail.querySelector("[role=status]");
+  const lines=[];
+  for(const row of detail.querySelectorAll(".duo-row")){
+    const {variants,...item}=products[row.dataset.k],v=variants[row.dataset.j];
+    const line={...item,size:v.size,qty:0};
+    lines.push(line);
+    const [minus,plus]=row.querySelectorAll("button");
+    for(const button of [minus,plus])button.onclick=()=>{
+      line.qty+=Number(button.dataset.d);
+      minus.disabled=line.qty===0;
+      plus.disabled=line.qty>=Math.min(20,v.stock);
+      const out=row.querySelector("output");
+      out.textContent=line.qty;
+      row.classList.toggle("picked",line.qty>0);
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)out.animate([{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:180});
+      update();
+    };
+  }
   function update(){
-    const counts = qty.map(el=>Number(el.value));
-    const pairs = Math.min(...counts);
-    const total = items.reduce((sum,item,k)=>sum+item.price*counts[k],0);
-    selects.forEach((el,k)=>qty[k].max=Math.min(20,el.value==="" ? 20 : choices[k][el.value].stock));
-    form.querySelector("p").textContent=soldOut?"Unavailable":qty.some(el=>!el.validity.valid)?"Check quantity and stock":
-      (counts[0]+counts[1])+" items · Save "+money(pairs*saving)+" · "+money(total-pairs*saving)+" before delivery";
+    const selected=lines.filter(i=>i.qty),count=selected.reduce((n,i)=>n+i.qty,0);
+    const total=selected.reduce((n,i)=>n+i.qty*i.price,0),discount=savings([rule],selected);
+    const pairs=discount/(2*rule.off);
+    status.innerHTML=selected.length>20?"Select up to 20 size options":!discount?(single?"Select at least 2 items":"Select 2 different designs"):
+      `${count} items · ${pairs} pair${pairs===1?"":"s"} · Save ${money(discount)}<br>${price(total,discount)}`;
+    buy.disabled=!!preview||!discount||selected.length>20;
+    return {selected,discount};
   }
-  form.oninput=update;
   update();
-  form.onsubmit=e=>{
-    e.preventDefault();
-    if(preview || soldOut || !form.reportValidity()) return;
-    const lines=items.map((item,k)=>({...item,qty:Number(qty[k].value),size:choices[k][selects[k].value].size}));
-    sessionStorage.setItem("pair:"+rule.slug,JSON.stringify(lines));
-    sessionStorage.setItem("saving:"+rule.slug,String(savings(rule,lines)));
+  buy.onclick=()=>{
+    const {selected,discount}=update();
+    if(buy.disabled)return;
+    sessionStorage.setItem("pair:"+rule.slug,JSON.stringify(selected));
+    sessionStorage.setItem("saving:"+rule.slug,String(discount));
     location.href="/checkout?combo="+encodeURIComponent(rule.slug);
   };
 }
-show().catch(unavailable);
+if(detail)show().catch(()=>detail.innerHTML='<p class="empty">Combo unavailable. <a href="/">Shop products</a></p>');

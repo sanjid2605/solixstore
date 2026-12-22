@@ -1,7 +1,7 @@
 let comboTools, comboRule;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=pair2");
+    comboTools = await import("./combo.js?v=offers3");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }
@@ -17,8 +17,8 @@ if (!items.length) {
   root.innerHTML = `<p class="empty">Your cart is empty.<br><br><a class="btn btn-primary" style="display:inline-block;padding:12px 24px" href="index.html">Shop now</a></p>`;
 } else {
 prepareOffer().then(() => {
-  const discount = comboTools?.savings(comboRule,items) || 0;
-  if (offerId && (comboRule?.slug !== offerId || !discount || discount !== Number(sessionStorage.getItem("saving:"+offerId)))) {
+  const discount = comboTools?.savings(comboRule,items,offerId) || 0;
+  if (offerId && (!discount || discount !== Number(sessionStorage.getItem("saving:"+offerId)))) {
     location.replace("/combo?id="+encodeURIComponent(offerId));
     return;
   }
@@ -184,7 +184,7 @@ function init() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, address,
-          offerId: appliedCoupon?.combo ? comboRule.slug : null, expectedCombo: appliedCoupon?.combo ? appliedCoupon.discount : 0, expectedSubtotal: subtotal(),
+          offerId: offerId, expectedCombo: appliedCoupon?.combo ? appliedCoupon.discount : 0, expectedSubtotal: subtotal(),
           couponCode: appliedCoupon?.code || "", expectedDiscount: appliedCoupon?.discount || 0,
           city: city.value, zone: zone.value, area: area.value,
           cityName: selText(city), zoneName: selText(zone), areaName: selText(area),

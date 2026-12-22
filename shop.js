@@ -29,7 +29,9 @@ function dbg(m) {
   b.textContent += m + "\n";
 }
 
+const comboCards=import("./pair.js?v=offers3").then(m=>m.catalog()).catch(()=>[]);
 function cardHtml(p, forceOffer) {
+  if(p.comboCard)return p.comboCard;
   const out = p.is_stock_out || Number(p.total_stock) <= 0;
   const old = p.original_price && Number(p.original_price) > Number(p.price)
     ? `<span class="old">${money(p.original_price)}</span>` : "";
@@ -90,7 +92,9 @@ async function loadProducts() {
   let res = await build(true);
   if (res.error && /is_new/.test(res.error.message || "")) res = await build(false);
   const { data, count, error } = res;
+  const promos=await comboCards;
   if (my !== reqId) return;
+  if(data && page===1)data.unshift(...promos.filter(p=>!q||p.name.toLowerCase().includes(q.toLowerCase())));
 
   if (error) {
     dbg("products error: " + error.message);
@@ -133,6 +137,11 @@ async function loadSections() {
     const [f, t, n] = await Promise.all([get("featured"), get("top"), get("new")]);
     [f, t, n].forEach(r => { if (r.error) dbg("sections error: " + r.error.message); });
     const fi = f.data || [], ti = t.data || [], ni = n.data || [];
+    for(const p of await comboCards){
+      if(p.tags.includes("new"))ni.unshift(p);
+      if(p.tags.includes("top"))ti.unshift(p);
+      if(p.tags.includes("featured"))fi.unshift(p);
+    }
     dbg("featured " + fi.length + ", top " + ti.length + ", new " + ni.length);
 
     sectionSlots[0].innerHTML = fi.length ? sectionHtml("", "featured", fi) : "";

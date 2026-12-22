@@ -1,29 +1,51 @@
-// Shared by the storefront and Pages Functions. Prices come from products at checkout.
+const filter = "(key.eq.quantity_combo,key.like.pair-*)";
+function parse(rows) {
+  return rows.flatMap(({key,value})=>{
+    try {
+      const r = JSON.parse(value);
+      return r?.active && r.slug && r.ids?.length && Number.isInteger(r.off) && r.off>0
+        ? [{...r,key,ids:[...new Set(r.ids)],tags:r.tags||[],name:r.name||"Combo Offer"}] : [];
+    } catch { return []; }
+  });
+}
 export async function readCombo(db) {
-  const {data, error} = await db.from("settings").select("value").eq("key","quantity_combo").maybeSingle();
-  if (error) throw error;
-  return JSON.parse(data?.value || "null");
+  const {data,error}=await db.from("settings").select("key,value").or(filter.slice(1,-1));
+  if(error) throw error;
+  return parse(data);
 }
-
-export function eligible(rule, item, now = Date.now()) {
-  return rule?.active === true && Array.isArray(rule.ids) && rule.ids.includes(item.id)
-    && Number.isInteger(rule.min) && rule.min >= 2 && Number.isInteger(rule.off)
-    && rule.off > 0 && Number(item.price) > rule.off
-    && (!rule.start || now >= Date.parse(rule.start))
-    && (!rule.end || now < Date.parse(rule.end));
+export function live(r,now=Date.now()) {
+  return r.active && (!r.start || now>=Date.parse(r.start)) && (!r.end || now<Date.parse(r.end));
 }
-
-export function savings(rule, items, now = Date.now()) {
-  if (rule?.ids?.length !== 2 || rule.ids[0] === rule.ids[1]) return 0;
-  const counts = rule.ids.map(id => items.reduce((n,i) =>
-    n + (i.id === id && eligible(rule,i,now) ? Number(i.qty) : 0), 0));
-  return Math.min(...counts) * 2 * rule.off;
+// Each unit can be used once. Prioritize higher savings, then mixed pairs.
+export function savings(rules,items,offerId) {
+  const counts=new Map(), prices=new Map();
+  for(const i of items){
+    counts.set(i.id,(counts.get(i.id)||0)+Number(i.qty));
+    prices.set(i.id,Number(i.price));
+  }
+  let discount=0;
+  const valid=(rules||[]).filter(r=>live(r)&&(!offerId||r.slug===offerId))
+    .sort((a,b)=>b.off-a.off || b.ids.length-a.ids.length || a.slug.localeCompare(b.slug));
+  for(const rule of valid){
+    const ids=rule.ids.filter(id=>prices.get(id)>rule.off && counts.get(id)>0);
+    if(rule.ids.length===1 && ids.length){
+      const n=counts.get(ids[0]);
+      discount+=(n-n%2)*rule.off;
+      counts.set(ids[0],n%2);
+    } else if(ids.length>=2){
+      while(true){
+        ids.sort((a,b)=>counts.get(b)-counts.get(a)||a.localeCompare(b));
+        if(!counts.get(ids[1])) break;
+        counts.set(ids[0],counts.get(ids[0])-1);
+        counts.set(ids[1],counts.get(ids[1])-1);
+        discount+=2*rule.off;
+      }
+    }
+  }
+  return discount;
 }
-
-export async function serverSavings(sb, env, items, offerId) {
-  // A complete pair also qualifies in the regular cart.
-  const result = await sb(env, "/rest/v1/settings?key=eq.quantity_combo&select=value");
-  if (!result.ok) throw new Error("Cannot verify combo. Please retry.");
-  const rule = JSON.parse(result.data?.[0]?.value || "null");
-  return (!offerId || rule?.slug === offerId) ? savings(rule, items) : 0;
+export async function serverSavings(sb,env,items,offerId){
+  const result=await sb(env,"/rest/v1/settings?or="+filter+"&select=key,value");
+  if(!result.ok) throw new Error("Cannot verify offer");
+  return savings(parse(result.data),items,offerId);
 }
