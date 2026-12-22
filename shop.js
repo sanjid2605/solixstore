@@ -29,7 +29,7 @@ function dbg(m) {
   b.textContent += m + "\n";
 }
 
-const comboCards=import("./pair.js?v=rows5").then(m=>m.catalog()).catch(()=>[]);
+const comboCards=import("./pair.js?v=policy6").then(m=>m.catalog()).catch(()=>[]);
 function cardHtml(p, forceOffer) {
   if(p.comboCard)return p.comboCard;
   const out = p.is_stock_out || Number(p.total_stock) <= 0;

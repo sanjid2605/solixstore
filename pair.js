@@ -43,7 +43,6 @@ async function show(){
   detail.innerHTML=`<section class="duo"><h1>${preview?"Preview · ":""}${esc(rule.name)}</h1>
     <div class="duo-price">${products.length>2?"From ":""}${price(base,rule.off*2)} <small>Save ${money(rule.off*2)} / pair</small></div>
     <h2>Select a pair <span lang="bn">জোড়া সিলেক্ট করুন</span></h2>
-    <p lang="bn">${single?"একই ডিজাইনের যেকোনো সাইজ থেকে অন্তত ২টি নিন।":"প্রতি জোড়ায় দুই ভিন্ন ডিজাইন থেকে ১টি করে নিন।"} ২, ৪, ৬…</p>
     <div class="duo-options">${products.map((p,k)=>`<section aria-label="Design ${k+1}">
       <img class="design-photo" alt="${esc(p.name)}" src="${esc(p.image)}">
       <div class="sizes">
@@ -52,16 +51,33 @@ async function show(){
        <button aria-label="Add ${esc(v.size)} to design ${k+1}" data-d="1">+</button></div>`).join("")}
       </div>
     </section>`).join("")}</div>
-    <details class="pair-terms">
-      <summary>Terms &amp; Conditions <span lang="bn">শর্তাবলি</span></summary>
-      <ul lang="bn">
-        <li>জোড়া ছাড়া কম্বো ছাড় প্রযোজ্য নয়। প্রতি পূর্ণ জোড়ায় ${money(rule.off*2)} ছাড় পাবেন।</li>
-        <li>${single?"একই ডিজাইনের দুটি পণ্য নিন।":"প্রতি জোড়ায় দুটি ভিন্ন ডিজাইন থেকে একটি করে পণ্য নিন।"} স্টক অনুযায়ী একই বা ভিন্ন সাইজ বেছে নিতে পারেন।</li>
-        <li>২, ৪, ৬ বা ৮টি পণ্য জোড়া মিলিয়ে নিলে যথাক্রমে ১, ২, ৩ বা ৪ জোড়ায় ছাড় পাবেন। জোড়ার বাইরে থাকা পণ্যে নিয়মিত দাম প্রযোজ্য।</li>
-        ${extra.map(t=>"<li>"+esc(t)+"</li>").join("")}
-      </ul>
-    </details>
+    <button type="button" class="pair-terms" aria-haspopup="dialog" aria-controls="pair-policy">Terms &amp; Conditions for Combo Offer</button>
+    <dialog id="pair-policy" aria-labelledby="pair-policy-title">
+      <div class="policy-head"><h2 id="pair-policy-title">Terms &amp; Conditions for Combo Offer</h2>
+        <button type="button" aria-label="Close" autofocus>×</button></div>
+      <div class="policy-content" lang="bn">
+        <ul>
+          <li>জোড়া ছাড়া কম্বো ছাড় প্রযোজ্য নয়। অন্তত ২টি পণ্য নিয়ে একটি জোড়া পূর্ণ করুন।</li>
+          <li>${single?"একই ডিজাইনের ২টি পণ্য মিলে এক জোড়া।":"প্রতি জোড়ায় দুটি ভিন্ন ডিজাইন থেকে ১টি করে নিতে হবে। শুধু একই ডিজাইনের পণ্য নিলে এই অফারে ছাড় পাবেন না।"}</li>
+          <li>স্টক অনুযায়ী একই বা ভিন্ন সাইজ নিতে পারেন। প্রতিটি সাইজের পাশে + বা − চেপে পরিমাণ বদলান।</li>
+          <li>প্রতি জোড়ায় প্রতিটি পণ্যে ${money(rule.off)} করে মোট ${money(2*rule.off)} ছাড়।${products.every(p=>p.price===products[0].price)?" নিয়মিত দাম "+money(base)+", কম্বো মূল্য "+money(base-2*rule.off)+"।":""}</li>
+          <li>জোড়া মিলিয়ে ২, ৪, ৬ বা ৮টি নিলে যথাক্রমে ১, ২, ৩ বা ৪ জোড়ায় ছাড় পাবেন।</li>
+          <li>জোড়ার বাইরে থাকা পণ্যে নিয়মিত দাম প্রযোজ্য। যেমন, ৩টির মধ্যে এক জোড়া মিললে ২টিতে ছাড় পাবেন, বাকি ১টির দাম নিয়মিত।</li>
+          <li>কম্বো ছাড়ের সঙ্গে কুপন ব্যবহার করা যাবে না।</li>
+        </ul>
+        ${extra.length?'<h3>অতিরিক্ত শর্ত</h3><ul>'+extra.map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul>':""}
+      </div>
+    </dialog>
     <footer><div role="status"></div><button class="duo-buy" disabled>Buy combo</button></footer></section>`;
+  const policy=detail.querySelector("#pair-policy");
+  detail.querySelector(".pair-terms").onclick=()=>{
+    policy.showModal();
+    policy.querySelector(".policy-content").scrollTop=0;
+  };
+  policy.querySelector("button").onclick=()=>policy.close();
+  policy.onclick=e=>{
+    if(e.target===policy)policy.close();
+  };
   const buy=detail.querySelector(".duo-buy"), status=detail.querySelector("[role=status]");
   const lines=[];
   for(const row of detail.querySelectorAll(".duo-row")){
