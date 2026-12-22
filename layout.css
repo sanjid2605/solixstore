@@ -40,3 +40,27 @@ body.adaptive-shop .adaptive-layer{display:block}
   #layout-preview{min-width:0}
   .layout-preview-stage{height:600px;min-height:220px}
 }
+
+.rank-panel{padding:14px 0;border-block:1px solid var(--line);margin:16px 0}
+.rank-panel select{margin:6px 0;background:#191923;color:white;border:1px solid #555565;border-radius:9px;padding:10px;width:100%}
+.rank-list{margin:8px 0 12px;padding:0;list-style:none;max-height:350px;overflow:auto;scrollbar-width:thin}
+.rank-list li{display:flex;align-items:center;gap:6px;cursor:grab;padding:9px 2px;border-bottom:1px solid #ffffff22}
+.rank-list li.over{box-shadow:inset 0 2px #ffd24d}
+.rank-list b{color:#ffd24d;min-width:16px;font-size:13px}
+.rank-list li div{display:flex;width:52px;height:52px;background:white;border-radius:8px;overflow:hidden}
+.rank-list img{min-width:0;flex:1;object-fit:contain}
+.rank-list span{flex:1;min-width:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.rank-list button,.shelf-nav button{width:36px;height:36px;color:white;border:1px solid #ffffff40;background:#21212b;border-radius:10px;font-size:18px;cursor:pointer}
+.rank-list button:disabled{opacity:.32;cursor:default}
+.shelf-head,.shelf-nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.shelf-nav button{border-radius:50%;font-size:23px;line-height:1}
+.shelf-nav [data-pause]{font-size:14px;color:#ffd24d}
+#section-new .shelf-head{margin:10px 0 12px}
+#section-new .sec-title{font-size:clamp(1.3rem,3vw,1.85rem);margin:0}
+#section-new .sec-row{grid-auto-columns:min(78%,340px);gap:16px;scroll-snap-type:x mandatory;scroll-padding-inline:2px}
+#section-new .card{scroll-snap-align:start;min-width:0}
+#section-new .card-name{font-size:1.04rem}
+#section-new .card-price{font-size:1.25rem}
+#section-new .sec-row:has(>:last-child:nth-child(2)){max-width:600px}
+#section-new .sec-row:has(>:last-child:nth-child(3)){max-width:935px}
+@media(max-width:390px){.shelf-nav button{width:31px;height:31px}.shelf-nav{gap:4px}}

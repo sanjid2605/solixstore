@@ -29,7 +29,7 @@ function dbg(m) {
   b.textContent += m + "\n";
 }
 
-const comboCards=import("./pair.js?v=policy6").then(m=>m.catalog()).catch(()=>[]);
+const comboCards=import("./pair.js?v=shelf8").then(m=>m.catalog()).catch(()=>[]);
 function cardHtml(p, forceOffer) {
   if(p.comboCard)return p.comboCard;
   const out = p.is_stock_out || Number(p.total_stock) <= 0;
@@ -37,7 +37,7 @@ function cardHtml(p, forceOffer) {
     ? `<span class="old">${money(p.original_price)}</span>` : "";
   const tg = forceOffer ? "OFFER" : "";
   return `
-    <a class="card ${out ? "is-out" : ""}" href="${storeLink("product",p.name,p.id)}">
+    <a data-product="${esc(p.id)}" class="card ${out ? "is-out" : ""}" href="${storeLink("product",p.name,p.id)}">
       <div class="img-wrap">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
       </div>
@@ -122,10 +122,43 @@ async function loadProducts() {
 }
 
 /* ---------- Featured / Top Selling / New Arrivals ---------- */
+function arrivalsSlider(section) {
+  const row=section.querySelector(".sec-row");
+  if(row.children.length<2)return;
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  let paused=motion.matches, resume=0, touching=false;
+  const pause=section.querySelector("[data-pause]");
+  function label(){
+    pause.textContent=paused?"▶":"Ⅱ";
+    pause.setAttribute("aria-label",paused?"Play New Arrivals":"Pause New Arrivals");
+  }
+  label();
+  function move(direction){
+    const max=row.scrollWidth-row.clientWidth;
+    if(max<2)return;
+    const step=row.children[1].offsetLeft-row.children[0].offsetLeft;
+    const left=direction>0?(row.scrollLeft>=max-3?0:Math.min(row.scrollLeft+step,max)):
+      (row.scrollLeft<=3?max:Math.max(0,row.scrollLeft-step));
+    row.scrollTo({left,behavior:motion.matches?"instant":"smooth"});
+  }
+  const hold=()=>{resume=Date.now()+5000;};
+  row.onpointerdown=()=>{touching=true;hold();};
+  for(const ev of ["pointerup","pointercancel","pointerleave"])row.addEventListener(ev,()=>{if(touching)hold();touching=false;});
+  row.addEventListener("wheel",hold,{passive:true});
+  pause.onclick=()=>{paused=!paused;resume=0;label();};
+  section.querySelector("[data-prev]").onclick=()=>{hold();move(-1);};
+  section.querySelector("[data-next]").onclick=()=>{hold();move(1);};
+  setInterval(()=>{
+    if(paused||touching||document.hidden||Date.now()<resume||row.contains(document.activeElement)||!row.clientWidth)return;
+    const rect=row.getBoundingClientRect();
+    if(rect.bottom>0&&rect.top<innerHeight)move(1);
+  },2000);
+}
 function sectionHtml(title, key, items) {
   return `
     <section class="hsec" data-key="${key}">
-      ${title ? `<h2 class="sec-title">${title}</h2>` : ""}
+      ${title ? `<div class="shelf-head"><h2 class="sec-title">${title}</h2>
+      ${key==="new"&&items.length>1?`<div class="shelf-nav"><button data-prev aria-label="Previous arrival">‹</button><button data-pause aria-label="Pause New Arrivals">Ⅱ</button><button data-next aria-label="Next arrival">›</button></div>`:""}</div>` : ""}
       <div class="sec-row">${items.map(p => cardHtml(p, false)).join("")}</div>
     </section>`;
 }
@@ -133,7 +166,7 @@ function sectionHtml(title, key, items) {
 async function loadSections() {
   try {
     const get = tag => db.from("product_list").select("*").contains("tags", [tag])
-      .order("created_at", { ascending: false }).limit(20);
+      .order("created_at", { ascending: false }).order("id").limit(1000);
     const [f, t, n] = await Promise.all([get("featured"), get("top"), get("new")]);
     [f, t, n].forEach(r => { if (r.error) dbg("sections error: " + r.error.message); });
     const fi = f.data || [], ti = t.data || [], ni = n.data || [];
@@ -150,6 +183,8 @@ async function loadSections() {
     updateTop();
     const row = sectionSlots[0].querySelector(".sec-row");
     if (row) autoSlide(row, 3000);
+    window.dispatchEvent(new Event("solix-sections"));
+    if(ni.length>1)arrivalsSlider(sectionSlots[1]);
   } catch (e) { dbg("sections crash: " + e.message); }
 }
 

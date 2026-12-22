@@ -7,11 +7,47 @@
   const LOCAL = "solix-layout-draft-v1";
   const origin = location.origin;
   const preview = window.parent !== window && new URLSearchParams(location.search).get("layout-preview") === "1";
-  const copyDefault = () => ({order:DEFAULT.slice(), adaptive:true});
+  const shelves=["new","top","featured"];
+  let activeLayout,inventory={};
+  function sorted(items,ids){
+    const ranks=new Map(ids.map((id,i)=>[id,i]));
+    return items.slice().sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
+  }
+  function captureProducts(){
+    for(const key of shelves){
+      const row=document.querySelector("#section-"+key+" .sec-row");
+      inventory[key]=Array.from(row?.children||[],node=>({
+        node,id:node.dataset.product,name:node.querySelector(".card-name")?.textContent||"",
+        photos:Array.from(node.querySelectorAll("img"),img=>img.src)
+      }));
+    }
+    if(preview)window.parent.postMessage({type:"solix-shelves",items:Object.fromEntries(shelves.map(key=>[key,inventory[key].map(({node,...rest})=>rest)]))},origin);
+    arrange();
+  }
+  function arrange(){
+    if(!activeLayout)return;
+    for(const key of shelves){
+      const items=inventory[key];
+      if(!items?.length)continue;
+      const row=items[0].node.parentElement;
+      const next=sorted(items,activeLayout.products[key]);
+      if(next.some((p,i)=>row.children[i]!==p.node)){
+        row.append(...next.map(p=>p.node));
+        row.scrollLeft=0;
+      }
+    }
+  }
+  window.addEventListener("solix-sections",captureProducts);
+  const copyDefault = () => ({order:DEFAULT.slice(), adaptive:true,products:{new:[],top:[],featured:[]}});
   function normalize(input) {
     if (typeof input === "string") { try { input = JSON.parse(input); } catch { input = null; } }
     const order = [...new Set(Array.isArray(input?.order) ? input.order.filter(x=>DEFAULT.includes(x)) : [])];
-    return {order:order.concat(DEFAULT.filter(x=>!order.includes(x))),adaptive:input?.adaptive !== false};
+    const products={};
+    for(const key of shelves){
+      const ids=input?.products?.[key];
+      products[key]=Array.isArray(ids)?[...new Set(ids.filter(id=>typeof id==="string"))]:[];
+    }
+    return {products,order:order.concat(DEFAULT.filter(x=>!order.includes(x))),adaptive:input?.adaptive !== false};
   }
   async function readPublished() {
     const {data,error} = await db.from("settings").select("value").eq("key",KEY).maybeSingle();
@@ -21,7 +57,7 @@
   function apply(layout) {
     const main = document.querySelector("[data-layout-main]");
     if (!main) return;
-    layout = normalize(layout);
+    layout = normalize(layout);activeLayout=layout;arrange();
     const slots = new Map(Array.from(main.children).map(el=>[el.dataset.layoutSlot,el]));
     layout.order.forEach(key=>{const el=slots.get(key); if(el) main.appendChild(el);});
     document.body.classList.toggle("adaptive-shop",layout.adaptive);
@@ -103,6 +139,7 @@
     const main=document.querySelector("[data-layout-main]");if(!main)return;
     layer=document.createElement("div");layer.className="adaptive-layer";layer.setAttribute("aria-hidden","true");
     layer.append(document.createElement("span"),document.createElement("span"));document.body.prepend(layer);
+    if(!inventory.new)captureProducts();
     apply(copyDefault());
     let override=false;
     if(preview){
@@ -129,7 +166,54 @@
     const canPublish=location.origin==="https://solixbd.me"||location.origin==="https://www.solixbd.me";
     const say=s=>{status.textContent=s;};
     function previewDraft(){if(frame.contentWindow)frame.contentWindow.postMessage({type:"solix-layout-preview",layout:draft},origin);}
+    const picker=by("rank-section"),ranks=by("rank-list");
+    let catalog=null;
+    window.addEventListener("message",e=>{
+      if(e.origin!==origin||e.source!==frame.contentWindow||e.data?.type!=="solix-shelves")return;
+      catalog=e.data.items;drawRanks();
+    });
+    function drawRanks(){
+      const key=picker.value;
+      ranks.replaceChildren();
+      if(!catalog){ranks.textContent="Loading products…";return;}
+      const items=sorted(catalog[key]||[],draft.products[key]);
+      if(!items.length)ranks.textContent="No products in this section.";
+      function move(from,to){
+        if(from===to||from<0||to<0||to>=items.length)return;
+        items.splice(to,0,items.splice(from,1)[0]);
+        draft.products[key]=items.map(p=>p.id);
+        drawRanks();previewDraft();
+        ranks.children[to]?.scrollIntoView({block:"nearest"});
+        say("Order updated in preview. Publish layout to show customers.");
+      }
+      let source=-1;
+      items.forEach((item,i)=>{
+        const li=document.createElement("li");
+        li.draggable=true;
+        const pos=document.createElement("b");pos.textContent=i+1;li.append(pos);
+        const imgs=document.createElement("div");
+        for(const url of item.photos){
+          const img=document.createElement("img");img.src=url;img.alt="";img.draggable=false;imgs.append(img);
+        }
+        li.append(imgs);
+        const name=document.createElement("span");name.textContent=item.name;li.append(name);
+        for(const d of [-1,1]){
+          const b=document.createElement("button");b.type="button";b.textContent=d<0?"↑":"↓";
+          b.setAttribute("aria-label","Move "+item.name+(d<0?" up":" down"));
+          b.disabled=i+d<0||i+d>=items.length;b.onclick=()=>move(i,i+d);li.append(b);
+        }
+        li.ondragstart=e=>{source=i;e.dataTransfer.setData("text/plain",item.id);};
+        li.ondragover=e=>{if(source>=0){e.preventDefault();li.classList.add("over");}};
+        li.ondragleave=()=>li.classList.remove("over");
+        li.ondrop=e=>{e.preventDefault();li.classList.remove("over");move(source,i);source=-1;};
+        li.ondragend=()=>{source=-1;for(const row of ranks.children)row.classList.remove("over");};
+        ranks.append(li);
+      });
+    }
+    picker.onchange=drawRanks;
+    by("rank-reset").onclick=()=>{draft.products[picker.value]=[];drawRanks();previewDraft();say("Default order restored in preview.");};
     function render(){
+      drawRanks();
       list.replaceChildren();
       draft.order.forEach((key,i)=>{
         const row=document.createElement("li");row.dataset.key=key;row.draggable=true;
@@ -175,7 +259,9 @@
         let current=copyDefault(),readError=false;
         try { current=await readPublished(); } catch(e) { readError=true; }
         let local=null;try{local=localStorage.getItem(LOCAL);}catch{}
-        draft=local?normalize(local):current;loaded=true;
+        draft=local?normalize(local):current;
+        if(local){try{if(!JSON.parse(local)?.products)draft.products=current.products;}catch{}}
+        loaded=true;
         if(matchMedia("(max-width:700px)").matches){
           frame.classList.add("mobile");by("layout-desktop").setAttribute("aria-pressed","false");by("layout-mobile").setAttribute("aria-pressed","true");
         }
