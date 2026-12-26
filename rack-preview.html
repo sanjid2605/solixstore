@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SOLIX — Rack preview</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 40%,#344861 0,#152337 42%,#080e18 80%);color:#eef6ff;font:14px Arial,sans-serif;min-height:100svh;text-align:center;--w:min(32vw,42svh,400px);--gap:min(11vw,17svh)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 40%,#344861 0,#152337 42%,#080e18 80%);color:#eef6ff;font:14px Arial,sans-serif;min-height:100svh;text-align:center;--w:min(21vw,36svh,360px);--gap:min(12vw,19svh)}
 header,footer{display:flex;align-items:center;justify-content:space-between;padding:24px 5vw;color:#acbfd4;font:11px monospace;letter-spacing:2px}
 b{font:italic 1000 27px Arial;letter-spacing:-2px;color:#fff}
 main{overflow:hidden;padding-top:5svh}
@@ -25,15 +25,26 @@ nav{display:flex;gap:12px;justify-content:center;align-items:center;margin:22px 
 #action,a{background:#b8e1ff;color:#0b1727;font-weight:bold}
 [hidden]{display:none}button:hover,a:hover{border-color:#b8e1ff}
 footer{justify-content:center;font:13px Arial;letter-spacing:.4px}
-@media(max-width:700px){body{--w:min(64vw,40svh);--gap:18vw}header{font-size:9px}main{padding-top:8svh}nav{gap:7px}button,a{padding:14px 18px}}
+@media(max-width:700px){body{--w:min(47vw,38svh);--gap:18vw}header{font-size:9px}main{padding-top:8svh}nav{gap:7px}button,a{padding:14px 18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.item{transition:opacity .35s;cursor:grab}
+.look{transition:scale .45s;transform-origin:50% 1%}
+.detail .active .look{scale:1.18}#all{background:transparent;color:#dbebff;border-color:#97b5d055}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;padding:4vw}
+#list[hidden]{display:none}
+#list button{border-radius:14px;background:#22344c}
+#list svg{width:100%}
+nav{margin:16px auto}
+main{padding-top:3svh}
+#rail{margin-top:4svh}
 </style>
 <header><b>SOLIX</b><span id="mode">RACK PREVIEW</span></header>
 <main><small id="count"></small>
 <div id="rail" aria-label="Clothing rack"></div>
 <section aria-live="polite"><h1 id="title"></h1><div id="price"></div></section>
 <nav><button id="prev" aria-label="Previous item">←</button><button id="action">View details</button><a id="shop" hidden>Shop item</a><button id="next" aria-label="Next item">→</button></nav>
-<footer id="hint"></footer></main>
+<a id="all" href="/#all-title">View All Products</a><footer id="hint"></footer></main><section id="list" hidden></section>
 <!-- catalog -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="/config.js"></script><script src="/links.js"></script>
@@ -41,7 +52,7 @@ footer{justify-content:center;font:13px Arial;letter-spacing:.4px}
 <script>
 const el=id=>document.getElementById(id), rail=el('rail');
 const samples=['Stone','Oxblood','Graphite','Alpine','Glacier','Clay','Midnight'].map((name,i)=>({name:name+' Hoodie',color:['#b6ac98','#88364a','#3e4350','#247365','#799dbf','#bb6945','#262e48'][i]}));
-let products=samples,index=3,detail=false,startX=null,swiped=false;
+let products=[],index=0,detail=false;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 function garment(p,i){
 return `<svg viewBox="0 0 300 350" aria-hidden="true">
@@ -59,71 +70,184 @@ ${p.color?`<g fill="${p.color}" stroke="#090f1844">
 <path d="M135 98L132 155M165 98L169 152" stroke="#1119" stroke-width="3"/>
 </g><text x="150" y="187" text-anchor="middle" font-family="Arial" font-weight="900" font-style="italic" font-size="31" fill="#f2efe6">SOLIX</text>`:''}</svg>`;
 }
-function render(){
- rail.replaceChildren();
- products.forEach((p,i)=>{
-  const btn=document.createElement('button');
-  btn.className='item';btn.setAttribute('aria-label',p.name);
-  btn.innerHTML='<span class="look">'+garment(p,i)+'</span>';
-  if(p.image_url){
-   const img=new Image();img.alt=p.name;img.src=p.image_url;
-   btn.firstChild.append(img);
-  }
-  btn.onpointermove=e=>{if(e.pointerType==='mouse'&&(e.movementX||e.movementY)&&!detail&&startX===null&&i!==index)select(i)};
-  btn.onclick=e=>{if(!swiped||!e.detail)select(i,i===index&&!detail)};
-  rail.append(btn);
- });
- select(index);
+let position=0, center=0, target=0, frame=0, drag=null, suppress=false;
+let width, gap, step;
+const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
+function measure(){
+ width=rail.clientHeight/(detail?1.46:1.23);
+ gap=Math.min(innerWidth*(innerWidth<=700?.18:.12),innerHeight*.19);
+ step=Math.max(85,width*.52+gap*.45);
 }
-function select(i,zoom=false){
- const n=products.length;
- index=(i+n)%n;detail=zoom;
- document.body.classList.toggle('detail',zoom);
- [...rail.children].forEach((btn,j)=>{
-  const d=j-index;
-  btn.style.setProperty('--offset',d?'calc('+Math.sign(d)+' * (var(--w) / 2 + '+(Math.abs(d)-.5)+' * var(--gap)))':'0px');
-  btn.style.setProperty('--turn',d<0?'73deg':'-73deg');
-  btn.classList.toggle('active',!d);
-  btn.inert=zoom&&!!d;
-  btn.tabIndex=d?-1:0;
-  btn.setAttribute('aria-pressed',String(!d));
- });
- const p=products[index];
- el('count').textContent=String(index+1).padStart(2,'0')+' / '+String(n).padStart(2,'0');
+function draw(swing=0){
+ const radius=Math.floor(innerWidth/(2*gap));
+ const left=Math.max(0,Math.floor(position)-radius-2);
+ const right=Math.min(products.length-1,Math.ceil(position)+radius+2);
+ for(const btn of [...rail.children]){
+  const j=+btn.dataset.i;
+  if(j<left||j>right)btn.remove();
+ }
+ const shift=clamp(center-position,-radius,radius)*gap;
+ for(let i=left;i<=right;i++){
+  const p=products[i];
+  let btn=rail.querySelector('[data-i="'+i+'"]');
+  if(!btn){
+   btn=document.createElement('button');
+   btn.className='item';btn.dataset.i=i;
+   btn.setAttribute('aria-label',p.name);
+   btn.innerHTML='<span class="look">'+garment(p,i)+'</span>';
+   if(!p.color){
+    const img=new Image();img.alt=p.name;img.draggable=false;
+    img.onerror=()=>{img.remove();btn.firstChild.insertAdjacentHTML("beforeend","<span>Image unavailable</span>")};img.src=p.image_url||"data:,";btn.firstChild.append(img);
+   }
+   rail.append(btn);
+  }
+  const d=i-position, t=clamp(Math.abs(d),0,1);
+  const focus=1-t*t*(3-2*t);
+  const dir=Math.sign(d);
+  const x=d*gap+dir*(1-focus)*(width-gap)/2-shift;
+  const turn=-dir*(1-focus)*69;
+  const active=i===index;
+  btn.classList.toggle('active',active);
+  btn.inert=detail&&!active;
+  btn.tabIndex=active?0:-1;
+  btn.setAttribute('aria-pressed',active);
+  btn.style.width=(gap+(width-gap)*focus)+'px';
+  btn.style.transform='translateX(calc(-50% + '+x+'px))';
+  btn.style.zIndex=Math.round(100+focus*50-t);
+  const look=btn.firstChild;
+  look.style.transform='translateX(-50%) rotate('+swing+'deg) perspective(1100px) rotateY('+turn+'deg) scale('+(.94+.06*focus)+')';
+  look.style.filter='brightness('+(.75+.25*focus)+') drop-shadow(0 14px 10px #0005)';
+ }
+}
+function label(i){
+ index=i;
+ const p=products[i];
+ el('count').textContent=String(i+1).padStart(2,'0')+' / '+String(products.length).padStart(2,'0');
  el('title').textContent=p.name;
- el('price').textContent=p.color?(zoom?'Sample garment · Front view':'Animation study'):'৳ '+Number(p.price).toLocaleString('en');
- el('action').textContent=zoom?'Back to rack':'View details';
- el('prev').hidden=el('next').hidden=zoom||n<2;
- el('shop').hidden=!zoom||!!p.color;
+ el('price').textContent=p.color?'':'৳ '+Number(p.price).toLocaleString('en');
+ el('action').textContent=detail?'Back to rack':'View details';
+ el('prev').hidden=el('next').hidden=detail||products.length<2;
+ el('shop').hidden=!detail||!!p.color;
  if(!p.color)el('shop').href=storeLink('product',p.name,p.id);
- el('hint').textContent=zoom?'Tap the garment to return':'Swipe or use the arrows to browse';
- if(!reduced.matches)el('title').animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],300);
+ el('hint').textContent=detail?'Tap the garment to return':'Swipe or use the arrows to browse';
+}
+function select(i,zoom=false,hover=false){
+ cancelAnimationFrame(frame);
+ const n=products.length;
+ target=(i+n)%n;
+ const from=position, origin=center;
+ const dest=hover?center:target;
+ detail=zoom;
+ document.body.classList.toggle('detail',zoom);
+ label(target);
+ const start=performance.now();
+ if(Math.abs(from-target)>5){position=center=target;draw();return}
+ function tick(now){
+  const t=reduced.matches?1:clamp((now-start)/480,0,1);
+  const ease=1-(1-t)**3;
+  position=from+(target-from)*ease;
+  center=origin+(dest-origin)*ease;
+  draw(Math.sin(t*Math.PI*2)*(1-t)*clamp(target-from,-1,1)*4);
+  if(t<1)frame=requestAnimationFrame(tick);
+ }
+ tick(start);
+}
+function render(items,initial){
+ cancelAnimationFrame(frame);
+ products=items;
+ rail.replaceChildren();
+ el('action').hidden=!items.length;
+ if(!items.length){
+  el('title').textContent='No items in stock';
+  for(const id of ['prev','next','shop'])el(id).hidden=true;
+  for(const id of ['count','price','hint'])el(id).textContent='';
+  return;
+ }
+ position=center=initial;detail=false;document.body.classList.remove('detail');
+ measure();select(initial);
 }
 el('prev').onclick=()=>select(index-1);
 el('next').onclick=()=>select(index+1);
 el('action').onclick=()=>select(index,!detail);
 document.onkeydown=e=>{
+ if(!products.length)return;
  if(e.key==='Escape')select(index);
  if(!detail&&['ArrowRight','ArrowLeft'].includes(e.key))select(index+(e.key==='ArrowRight'?1:-1));
 };
-rail.onpointerdown=e=>{swiped=false;startX=e.clientX;e.target.setPointerCapture(e.pointerId)};
-rail.onpointercancel=()=>startX=null;
-rail.onpointerup=e=>{
- if(startX!==null&&!detail&&Math.abs(e.clientX-startX)>35){
-  swiped=true;select(index+(e.clientX<startX?1:-1));
- }
- startX=null;
+rail.onpointerdown=e=>{
+ if(!products.length||!e.isPrimary)return;
+ suppress=false;
+ drag={x:e.clientX,pos:position,id:e.pointerId};
+ e.target.setPointerCapture(e.pointerId);
 };
-el('mode').textContent='SAMPLE COLLECTION';
-render();
+rail.onpointermove=e=>{
+ if(detail||!products.length)return;
+ if(!drag){
+  const btn=e.target.closest('.item');
+  if(btn&&e.pointerType==='mouse'&&e.movementX&&+btn.dataset.i!==index)
+   select(+btn.dataset.i,false,true);
+  return;
+ }
+ if(e.pointerId!==drag.id)return;
+ const dx=drag.x-e.clientX;
+ if(!suppress&&Math.abs(dx)<5)return;
+ suppress=true;cancelAnimationFrame(frame);
+ position=clamp(drag.pos+dx/step,0,products.length-1);
+ center=position;
+ if(Math.round(position)!==index)label(Math.round(position));
+ draw(reduced.matches?0:clamp(dx*.035,-4,4));
+};
+rail.onpointerup=rail.onpointercancel=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ if(suppress){
+  const delta=position-drag.pos;
+  const dest=Math.abs(delta)>.24&&Math.abs(delta)<.5?Math.round(drag.pos)+Math.sign(delta):Math.round(position);
+  select(clamp(dest,0,products.length-1));
+ }
+ drag=null;
+};
+rail.onclick=e=>{
+ const btn=e.target.closest('.item');
+ if(!btn||(suppress&&e.detail))return;
+ const i=+btn.dataset.i;
+ select(i,i===index&&!detail);
+};
+window.onresize=()=>{if(products.length){measure();draw()}};
 async function catalog(){
- if(location.protocol==='file:'||!window.supabase||!window.SOLIX_CONFIG||typeof storeLink!=='function')return;
  const c=window.SOLIX_CONFIG;
  const db=supabase.createClient(c.SUPABASE_URL,c.SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
- const {data,error}=await db.from('product_list').select('id,name,image_url,price').order('created_at',{ascending:false}).limit(24);
- if(error)throw error;
- const items=data.filter(p=>p.image_url);
- if(items.length){products=items;index=Math.min(3,items.length-1);el('mode').textContent='SOLIX STORE';render()}
+ const items=[];
+ for(let offset=0;;){
+  const {data,error}=await db.from('product_list')
+   .select('id,name,image_url,price,total_stock,is_stock_out')
+   .gt('total_stock',0).order('created_at',{ascending:false}).order('id')
+   .range(offset,offset+99);
+  if(error)throw error;
+  if(!data.length)break;
+  items.push(...data.filter(p=>!p.is_stock_out&&Number(p.total_stock)>0));
+  offset+=data.length;
+ }
+ el('mode').textContent='SOLIX STORE';
+ render(items,Math.min(3,Math.floor(items.length/2)));
 }
-catalog().catch(()=>el('mode').textContent='OFFLINE · SAMPLE COLLECTION');
+function demo(){
+ el('mode').textContent='SAMPLE COLLECTION';
+ render(samples,3);
+ el('all').href='#list';
+ el('all').onclick=()=>{
+  const list=el('list');list.hidden=false;
+  if(list.children.length)return;
+  samples.forEach((p,i)=>{
+   const button=document.createElement('button');
+   button.innerHTML=garment(p,i+100)+p.name;
+   button.onclick=()=>{select(i);window.scrollTo(0,0)};
+   list.append(button);
+  });
+ };
+}
+if(location.protocol==='file:')demo();
+else {
+ render([],0);el('title').textContent='Loading collection…';
+ catalog().catch(()=>el('title').textContent='Collection unavailable. Please refresh.');
+}
 </script></html>
