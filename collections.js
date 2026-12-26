@@ -1,7 +1,7 @@
 const Collections=(()=>{
  const key='storefront_v1';
- const labels={hero:'Product slideshow (off uses Banner tab)',styles:'Shop by style',filters:'Category and price filters',search:'Search suggestions',favorites:'Wishlist',recent:'Recently viewed',zoom:'Photo zoom',gallery:'Hover and swipe photos',quick:'Quick add',drawer:'Mini cart',sticky:'Sticky purchase buttons'};
- const defaults=Object.fromEntries(Object.keys(labels).map(k=>[k,true]));
+ const labels={banner:'Original banner',hero:'Product slideshow',styles:'Shop by style',filters:'Category and price filters',search:'Search suggestions',favorites:'Wishlist',recent:'Recently viewed',zoom:'Photo zoom',gallery:'Hover and swipe photos',quick:'Quick add',drawer:'Mini cart',sticky:'Sticky purchase buttons'};
+ const defaults=Object.fromEntries(Object.keys(labels).map(k=>[k,k!=='banner']));
  function category(p){
   const name=p.name.toLowerCase();
   for(const [pattern,title] of [[/hoodie/,'Hoodies'],[/jersey|\bkit\b/,'Jerseys'],[/t[- ]?shirt|\btee\b/,'T-shirts'],[/shirt/,'Shirts'],[/jacket|coat/,'Outerwear'],[/trouser|pant|jeans|shorts/,'Bottoms'],[/polo/,'Polos'],[/sweater|sweatshirt/,'Knitwear'],[/dress/,'Dresses']])if(pattern.test(name))return title;
@@ -11,7 +11,7 @@ const Collections=(()=>{
   const {data,error}=await db.from('settings').select('value').eq('key',key).maybeSingle();
   if(error)throw error;
   const raw=data?.value||'',config=raw?JSON.parse(raw):{};
-  return {raw,features:{...defaults,...config.features},groups:config.groups||{},slides:config.slides||[]};
+  return {raw,features:{...defaults,banner:config.features?.hero===false,...config.features},groups:config.groups||{},slides:config.slides||[]};
  }
  async function catalog(){
   const rows=[];

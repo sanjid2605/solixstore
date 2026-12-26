@@ -7,6 +7,8 @@ let heroReady = false;
 
 let cdTimer = null;
 let heroTimer = null;
+let slideTimer = null;
+const slideshow=document.getElementById('slideshow');
 
 const grid = document.getElementById("grid");
 const pager = document.getElementById("pager");
@@ -54,7 +56,8 @@ function updateTop() {
   const show = q === "" && !savedMode;
   heroBox.classList.toggle("hidden", !(show && heroReady));
   const tiles=document.getElementById('style-tiles');
-  if(tiles)tiles.classList.toggle('hidden',!show);
+  if(tiles)tiles.classList.toggle('hidden',!show||!tiles.children.length);
+  slideshow.classList.toggle('hidden',!show||!slideshow.children.length);
   offersBox.classList.toggle("hidden", !(show && offerLive));
   sectionSlots.forEach(el => el.classList.toggle("hidden", !show || !el.children.length));
   allTitle.textContent = savedMode ? "Your wishlist" : show ? "Shop the collection" : "Search results";
@@ -365,35 +368,35 @@ async function startCollection(){
   search.addEventListener('input',suggest);
   search.onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter')suggestions.hidden=true;if(e.key==='Enter'){search.blur();jump()}};
   document.addEventListener('click',e=>{if(!e.target.closest('.head-search'))suggestions.hidden=true});
+  if(f.banner)loadHero();
   if(f.hero&&stocked.length){
    let slides=config.slides.map(s=>({s,p:stocked.find(p=>p.id===s.id)})).filter(v=>v.p);
    if(!slides.length){
     const picks=[stocked.find(p=>/hoodie/i.test(p.name)&&p.photos.length>2),...stocked];
     slides=[...new Set(picks.filter(Boolean))].slice(0,3).map((p,i)=>({p,s:{url:p.photos[i===0?2:0]}}));
    }
-   heroBox.classList.add('editorial');
-   heroBox.innerHTML='<div class="feature"></div><div id="style-tiles"></div>';
+   slideshow.innerHTML='<div class="feature"></div>';
    let slide=0,paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
-   const feature=heroBox.firstChild;
+   const feature=slideshow.firstChild;
    function change(step=0){
-    clearTimeout(heroTimer);slide=(slide+step+slides.length)%slides.length;
+    clearTimeout(slideTimer);slide=(slide+step+slides.length)%slides.length;
     const {s,p}=slides[slide],url=p.photos.includes(s.url)?s.url:p.photos[0];
     const headline=s.title||p.name.split('|')[0].replace(/\(player edition\)/i,'').replace(/avenger doomsday fan edition hoodie/i,'Doomsday Hoodie').trim();
     feature.innerHTML=`<img src="${esc(url)}" alt="" fetchpriority="high"><div class="feature-copy"><small>${esc(p.group)}　/　SOLIX</small>
      <h1>${esc(headline)}</h1><p>${money(p.price)}${/350\s*gsm/i.test(p.name)?'　·　350 GSM fleece':''}</p><a href="${link(p)}" class="gold">Shop now　↗</a></div>
      ${slides.length>1?`<div class="controls"><span>0${slide+1} / 0${slides.length}</span><span class="track"><i style="animation-play-state:${paused?'paused':'running'}"></i></span><button data-dir="pause" aria-label="${paused?'Play':'Pause'} slideshow">${paused?'▷':'Ⅱ'}</button><button data-dir="-1" aria-label="Previous slide">←</button><button data-dir="1" aria-label="Next slide">→</button></div>`:''}`;
     const cover=feature.querySelector('img');
-    const schedule=()=>{if(!paused&&slides.length>1&&cover.isConnected)heroTimer=setTimeout(()=>change(1),9000)};
+    const schedule=()=>{if(!paused&&slides.length>1&&cover.isConnected)slideTimer=setTimeout(()=>change(1),9000)};
     cover.onload=schedule;
     cover.onerror=()=>{if(p.image_url&&cover.src!==p.image_url){cover.src=p.image_url;return}schedule()};
     if(cover.complete&&cover.naturalWidth){cover.onload=null;schedule()}
    }
    feature.onclick=e=>{const d=e.target.dataset.dir;if(d==='pause'){paused=!paused;change()}else if(d)change(+d)};
-   Boutique.swipe(feature,d=>change(d));change();heroReady=true;
-  }else await loadHero();
+   Boutique.swipe(feature,d=>change(d));change();
+  }
   if(f.styles&&stocked.length){
    const tiles=[...new Set(stocked.map(p=>p.group))].slice(0,3);
-   if(!by('style-tiles'))heroBox.insertAdjacentHTML('afterend','<div id="style-tiles"></div>');
+   by('style-tiles').style.marginBottom='22px';
    by('style-tiles').innerHTML=tiles.map(group=>{
     const p=stocked.find(x=>x.group===group);
     return `<button data-style="${esc(group)}">${photo(p.photos[1]||p.photos[0])}<span>Shop ${esc(group)}　↗</span></button>`;
@@ -410,7 +413,7 @@ async function startCollection(){
   loadSections();updateTop();drawCollection();attachPhotos();
   if(f.favorites&&new URLSearchParams(location.search).has('saved'))select('',true);
  }catch(err){
-  console.warn('Loading standard storefront',err);collection=null;loadProducts();loadHero();loadSections();
+  console.warn('Loading standard storefront',err);collection=null;loadProducts();if(Boutique.flags.banner&&!heroReady)loadHero();loadSections();
  }finally{by('loading-collection')?.remove()}
 }
 function attachPhotos(){

@@ -8,7 +8,8 @@ async function loadMerchandising(){
  let raw=config.raw;
  panel.innerHTML=`<form id="merch-form">
  <h2>Storefront</h2><p class="hint">Changes apply when you save. Existing prices, inventory and gallery order stay unchanged.</p>
- <div class="switches">${Object.entries(Collections.labels).map(([k,title])=>`<label><input type="checkbox" name="${k}" ${config.features[k]?'checked':''}> ${title}</label>`).join('')}</div>
+ <h3>Homepage display</h3><p class="hint">Choose either, both or neither. When both are on, the original banner appears first. Manage its images and size in the Banner tab.</p>
+ <div class="switches">${Object.entries(Collections.labels).map(([k,title])=>`${k==='styles'?'</div><h3>Shopping features</h3><div class="switches">':''}<label><input type="checkbox"  name="${k}" ${config.features[k]?'checked':''}> ${title}</label>`).join('')}</div>
  <h3>Homepage slideshow</h3><p class="hint">Choose up to three products and gallery photos. Leave all slots automatic for a rotating selection of available items. Unavailable products are skipped.</p>
  <div id="slides-editor"></div>
  <h3>Clothing categories</h3><p class="hint">Type the same category on multiple products to group them. Leave blank for the suggested category. The first three available categories get photo tiles.</p>

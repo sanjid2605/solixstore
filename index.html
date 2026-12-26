@@ -26,7 +26,11 @@
 <body>
   <div id="header"></div>
   <main class="container" data-layout-main>
-    <div id="loading-collection" role="status">Loading collection…</div><div id="hero" class="hero hidden" data-layout-slot="banner"></div>
+    <div id="loading-collection" role="status">Loading collection…</div><div data-layout-slot="banner">
+      <div id="hero" class="hero hidden"></div>
+      <div id="slideshow" class="hero editorial hidden"></div>
+      <div id="style-tiles" class="hidden"></div>
+    </div>
     <div id="offers" class="hidden" data-layout-slot="offers"></div>
     <div id="section-featured" class="hidden" data-layout-slot="featured"></div>
     <div id="section-new" class="hidden" data-layout-slot="new"></div>
@@ -40,11 +44,11 @@
   <section id="history" class="container" hidden></section><div id="footer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="/collections.js?v=1"></script><script src="/links.js?v=1"></script>
+  <script src="/collections.js?v=2"></script><script src="/links.js?v=1"></script>
   <script src="config.js"></script>
   <script src="common.js?v=clothing1"></script><script src="/boutique.js?v=1"></script>
   <link rel="stylesheet" href="/pair.css?v=policy6">
-  <script src="shop.js?v=clothing1"></script>
+  <script src="shop.js?v=dual2"></script>
   <script src="layout.js?v=shelf8"></script>
 </body>
 </html>
