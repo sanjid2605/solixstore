@@ -231,7 +231,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons", "combo", "store"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
+    ["products", "orders", "sales", "offer", "banner", "charts", "layout", "coupons", "combo", "store", "merch"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== b.dataset.tab));
     if (b.dataset.tab === "orders") { newCount = 0; $("order-badge").classList.add("hidden"); loadOrders(); }
     if (b.dataset.tab === "sales") loadSales();
     if (b.dataset.tab === "offer") loadOfferTab();
@@ -239,6 +239,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(b => {
     if (b.dataset.tab === "coupons") loadCoupons();
     if (b.dataset.tab === "charts") loadChartsTab();
     if (b.dataset.tab === "combo") loadCombo();
+    if (b.dataset.tab === "merch") loadMerchandising();
     if (b.dataset.tab === "store") loadStoreStatus();
   };
 });

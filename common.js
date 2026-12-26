@@ -121,7 +121,7 @@ function renderChrome() {
           </div>
           <div class="foot-brand">
             <img class="foot-logo" src="logo.png" alt="SOLIX" onerror="this.style.display='none'">
-            <p>Jerseys &amp; more, delivered to your door.</p>
+            <p>Everyday clothing, delivered to your door.</p>
             ${share ? `<h4>SHARE WITH</h4><div class="foot-social">${share}</div>` : ""}
           </div>
           <div></div>

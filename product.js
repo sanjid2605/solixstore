@@ -38,6 +38,7 @@ async function load() {
     if (c.data && Array.isArray(c.data.entries) && c.data.entries.length) chart = c.data;
   }
   render();
+  Boutique.product(P,images);
   track("view_item", { value: P.price, items: [{ id: P.id, name: P.name, price: Number(P.price), qty: 1 }] });
   showSimilar([P],P.id,async()=>(await import("./pair.js?v=related10")).catalog());
 }
@@ -99,7 +100,7 @@ function render() {
   const scBtn = document.getElementById("sc-open");
   if (scBtn) scBtn.onclick = openChart;
 
-  document.getElementById("add").onclick = () => { if (addToCart()) showToast("Added to cart", true); };
+  document.getElementById("add").onclick = () => { if (addToCart()) Boutique.added(); };
   document.getElementById("buy").onclick = buyNow;
 }
 

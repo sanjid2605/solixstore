@@ -37,7 +37,7 @@ function cardHtml(p, forceOffer) {
     ? `<span class="old">${money(p.original_price)}</span>` : "";
   const tg = forceOffer ? "OFFER" : "";
   return `
-    <a data-product="${esc(p.id)}" class="card ${out ? "is-out" : ""}" href="${storeLink("product",p.name,p.id)}">
+    <article data-product="${esc(p.id)}" class="card ${out ? "is-out" : ""}"><a class="product-link" href="${storeLink("product",p.name,p.id)}">
       <div class="img-wrap">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
       </div>
@@ -47,15 +47,17 @@ function cardHtml(p, forceOffer) {
         <div class="card-name">${esc(p.name)}</div>
         <div class="card-price">${money(p.price)}${old}</div>
       </div>
-    </a>`;
+    </a>${Boutique.fav(p.id)}${!out&&collection&&Boutique.flags.quick?'<button class="fast" aria-label="Quick add" type="button">+</button>':''}</article>`;
 }
 
 function updateTop() {
-  const show = q === "";
+  const show = q === "" && !savedMode;
   heroBox.classList.toggle("hidden", !(show && heroReady));
+  const tiles=document.getElementById('style-tiles');
+  if(tiles)tiles.classList.toggle('hidden',!show);
   offersBox.classList.toggle("hidden", !(show && offerLive));
   sectionSlots.forEach(el => el.classList.toggle("hidden", !show || !el.children.length));
-  allTitle.textContent = show ? "All Products" : "Search Results";
+  allTitle.textContent = savedMode ? "Your wishlist" : show ? "Shop the collection" : "Search results";
 }
 
 /* a row of cards that slides by itself (pauses while you touch it) */
@@ -78,6 +80,7 @@ function autoSlide(el, ms) {
 
 /* ---------- all products ---------- */
 async function loadProducts() {
+  if(collection)return drawCollection();
   const my = ++reqId;
   const from = (page - 1) * C.PAGE_SIZE;
   const to = from + C.PAGE_SIZE - 1;
@@ -177,7 +180,7 @@ async function loadSections() {
     }
     dbg("featured " + fi.length + ", top " + ti.length + ", new " + ni.length);
 
-    sectionSlots[0].innerHTML = fi.length ? sectionHtml("", "featured", fi) : "";
+    sectionSlots[0].innerHTML = fi.length ? sectionHtml("Featured", "featured", fi) : "";
     sectionSlots[1].innerHTML = ni.length ? sectionHtml("New Arrivals", "new", ni) : "";
     sectionSlots[2].innerHTML = ti.length ? sectionHtml("Top Selling", "top", ti) : "";
     updateTop();
@@ -326,7 +329,113 @@ document.getElementById("search").addEventListener("input", e => {
   }, 350);
 });
 
-loadProducts();
+startCollection();
 loadOffers();
-loadHero();
-loadSections();
+
+var collection,savedMode,groups,selection,ordering,promotions;
+async function startCollection(){
+ const {by,link,photo}=Boutique;
+ try{
+  const [config,products,offers]=await Promise.all([Boutique.ready,Collections.catalog(),comboCards]);
+  const f=config.features;
+  promotions=offers;selection='';ordering='';
+  const available=p=>!p.is_stock_out&&p.total_stock>0;
+  collection=products.map(p=>({...p,group:config.groups[p.id]||Collections.category(p)})).sort((a,b)=>Number(available(b))-Number(available(a))||Number(b.is_new)-Number(a.is_new));
+  groups=[...new Set(collection.map(p=>p.group))];
+  const stocked=collection.filter(p=>available(p)&&p.photos.length);
+  const search=by('search');
+  search.placeholder='Search clothing and collections';search.setAttribute('aria-label','Search clothing');
+  const jump=()=>{allTitle.scrollIntoView({block:'start',behavior:'smooth'})};
+  function select(group='',saved=false){
+   savedMode=saved;selection=group;search.value=q='';page=1;
+   updateTop();drawCollection();jump();
+  }
+  window.openWishlist=()=>select('',true);
+  window.refreshSaved=()=>{if(savedMode)drawCollection()};
+  by('refine').onclick=e=>{if(e.target.dataset.category!==undefined)select(e.target.dataset.category);if(e.target.hasAttribute('data-saved'))select('',true)};
+  by('refine').onchange=e=>{ordering=e.target.value;page=1;drawCollection()};
+  search.insertAdjacentHTML('afterend','<div id="suggest" hidden></div>');
+  const suggestions=by('suggest');
+  function suggest(){
+   selection='';savedMode=false;updateTop();page=1;
+   suggestions.hidden=!f.search||!q;
+   if(suggestions.hidden)return;
+   suggestions.innerHTML=collection.filter(matchesQuery).slice(0,6).map(p=>`<a href="${link(p)}">${photo(p.image_url)}<span>${esc(p.name)}<b>${available(p)?money(p.price):'Sold out'}</b></span></a>`).join('')||'<p>No matching items</p>';
+  }
+  search.addEventListener('input',suggest);
+  search.onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter')suggestions.hidden=true;if(e.key==='Enter'){search.blur();jump()}};
+  document.addEventListener('click',e=>{if(!e.target.closest('.head-search'))suggestions.hidden=true});
+  if(f.hero&&stocked.length){
+   let slides=config.slides.map(s=>({s,p:stocked.find(p=>p.id===s.id)})).filter(v=>v.p);
+   if(!slides.length){
+    const picks=[stocked.find(p=>/hoodie/i.test(p.name)&&p.photos.length>2),...stocked];
+    slides=[...new Set(picks.filter(Boolean))].slice(0,3).map((p,i)=>({p,s:{url:p.photos[i===0?2:0]}}));
+   }
+   heroBox.classList.add('editorial');
+   heroBox.innerHTML='<div class="feature"></div><div id="style-tiles"></div>';
+   let slide=0,paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
+   const feature=heroBox.firstChild;
+   function change(step=0){
+    clearTimeout(heroTimer);slide=(slide+step+slides.length)%slides.length;
+    const {s,p}=slides[slide],url=p.photos.includes(s.url)?s.url:p.photos[0];
+    const headline=s.title||p.name.split('|')[0].replace(/\(player edition\)/i,'').replace(/avenger doomsday fan edition hoodie/i,'Doomsday Hoodie').trim();
+    feature.innerHTML=`<img src="${esc(url)}" alt="" fetchpriority="high"><div class="feature-copy"><small>${esc(p.group)}　/　SOLIX</small>
+     <h1>${esc(headline)}</h1><p>${money(p.price)}${/350\s*gsm/i.test(p.name)?'　·　350 GSM fleece':''}</p><a href="${link(p)}" class="gold">Shop now　↗</a></div>
+     ${slides.length>1?`<div class="controls"><span>0${slide+1} / 0${slides.length}</span><span class="track"><i style="animation-play-state:${paused?'paused':'running'}"></i></span><button data-dir="pause" aria-label="${paused?'Play':'Pause'} slideshow">${paused?'▷':'Ⅱ'}</button><button data-dir="-1" aria-label="Previous slide">←</button><button data-dir="1" aria-label="Next slide">→</button></div>`:''}`;
+    const cover=feature.querySelector('img');
+    const schedule=()=>{if(!paused&&slides.length>1&&cover.isConnected)heroTimer=setTimeout(()=>change(1),9000)};
+    cover.onload=schedule;
+    cover.onerror=()=>{if(p.image_url&&cover.src!==p.image_url){cover.src=p.image_url;return}schedule()};
+    if(cover.complete&&cover.naturalWidth){cover.onload=null;schedule()}
+   }
+   feature.onclick=e=>{const d=e.target.dataset.dir;if(d==='pause'){paused=!paused;change()}else if(d)change(+d)};
+   Boutique.swipe(feature,d=>change(d));change();heroReady=true;
+  }else await loadHero();
+  if(f.styles&&stocked.length){
+   const tiles=[...new Set(stocked.map(p=>p.group))].slice(0,3);
+   if(!by('style-tiles'))heroBox.insertAdjacentHTML('afterend','<div id="style-tiles"></div>');
+   by('style-tiles').innerHTML=tiles.map(group=>{
+    const p=stocked.find(x=>x.group===group);
+    return `<button data-style="${esc(group)}">${photo(p.photos[1]||p.photos[0])}<span>Shop ${esc(group)}　↗</span></button>`;
+   }).join('');
+   by('style-tiles').onclick=e=>{const b=e.target.closest('button');if(b)select(b.dataset.style)};
+  }
+  document.addEventListener('click',e=>{
+   const btn=e.target.closest('.fast');if(!btn)return;
+   const p=collection.find(p=>p.id===btn.closest('[data-product]').dataset.product);
+   if(p)Boutique.quick(p);
+  });
+  const observer=new MutationObserver(attachPhotos);
+  if(f.gallery)observer.observe(document.querySelector('main'),{childList:true,subtree:true});
+  loadSections();updateTop();drawCollection();attachPhotos();
+  if(f.favorites&&new URLSearchParams(location.search).has('saved'))select('',true);
+ }catch(err){
+  console.warn('Loading standard storefront',err);collection=null;loadProducts();loadHero();loadSections();
+ }finally{by('loading-collection')?.remove()}
+}
+function attachPhotos(){
+ if(!Boutique.flags.gallery)return;
+ for(const card of document.querySelectorAll('article[data-product]:not([data-photos])')){
+  card.dataset.photos='1';
+  const p=collection?.find(x=>x.id===card.dataset.product);
+  const img=card.querySelector('.img-wrap img');if(!img||!p||p.photos.length<2)continue;
+  let i=0;const change=n=>{i=(n+p.photos.length)%p.photos.length;img.src=p.photos[i]};
+  card.onpointerenter=e=>{if(e.pointerType==='mouse')change(1)};
+  card.onpointerleave=e=>{if(e.pointerType==='mouse')change(0)};
+  Boutique.swipe(card.querySelector('.product-link'),d=>change(i+d));
+ }
+}
+function matchesQuery(p){return (p.name+' '+(p.group||'')).toLowerCase().includes(q.toLowerCase())}
+function drawCollection(){
+ let list=collection.filter(p=>matchesQuery(p)&&(!selection||selection===p.group)&&(!savedMode||Boutique.saved.includes(p.id)));
+ if(ordering)list.sort((a,b)=>ordering==='name'?a.name.localeCompare(b.name):(ordering==='low'?1:-1)*(a.price-b.price));
+ if(!savedMode&&!selection&&!ordering)list.unshift(...promotions.filter(matchesQuery));
+ const f=Boutique.flags;
+ document.getElementById('refine').innerHTML=`<div class="chips">${['',...(f.filters?groups:[])].map(g=>`<button class="${!savedMode&&selection===g?'chosen':''}" data-category="${esc(g)}">${esc(g||'All')}</button>`).join('')}${f.favorites?`<button data-saved class="${savedMode?'chosen':''}">Saved</button>`:''}</div>
+ ${f.filters?'<select aria-label="Sort products"><option value="">Featured</option><option value="low">Price ↑</option><option value="high">Price ↓</option><option value="name">Name A–Z</option></select>':''}`;
+ if(f.filters)document.querySelector('#refine select').value=ordering;
+ totalPages=Math.max(1,Math.ceil(list.length/C.PAGE_SIZE));page=Math.min(page,totalPages);
+ grid.innerHTML=list.slice((page-1)*C.PAGE_SIZE,page*C.PAGE_SIZE).map(p=>cardHtml(p,false)).join('')||`<p class="empty">${savedMode?'Tap a heart to save an item here.':'No products found.'}</p>`;
+ pager.innerHTML=totalPages>1?`<button id="prev" ${page===1?'disabled':''}>← Prev</button><span>${page} / ${totalPages}</span><button id="next" ${page===totalPages?'disabled':''}>Next →</button>`:'';
+ pager.onclick=e=>{if(e.target.tagName==='BUTTON'){page+=e.target.id==='prev'?-1:1;drawCollection();allTitle.scrollIntoView()}};
+}

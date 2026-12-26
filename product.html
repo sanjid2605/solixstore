@@ -18,20 +18,20 @@
     #similar .img-wrap img{object-fit:contain}
     @media(max-width:640px){main.container:has(#similar:not([hidden])) .product{padding-bottom:0}#similar{margin-top:22px;padding-bottom:96px}}
   </style>
-</head>
+<link rel="stylesheet" href="/boutique.css?v=1"></head>
 <body>
   <div id="header"></div>
   <main class="container">
     <div id="product" class="product"></div>
     <section id="similar" hidden aria-labelledby="related-title"></section>
   </main>
-  <div id="footer"></div>
+  <section id="history" class="container" hidden></section><div id="footer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="/links.js?v=1"></script>
+  <script src="/collections.js?v=1"></script><script src="/links.js?v=1"></script>
   <script src="config.js"></script>
-  <script src="common.js"></script>
+  <script src="common.js?v=clothing1"></script><script src="/boutique.js?v=1"></script>
   <script src="/similar.js?v=related10"></script>
-  <script src="product.js?v=related10"></script>
+  <script src="product.js?v=clothing1"></script>
 </body>
 </html>

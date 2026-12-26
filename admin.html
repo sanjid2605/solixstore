@@ -80,7 +80,7 @@
     .manual-result{margin-top:14px;padding:12px;border:1px solid rgba(46,204,113,.5);background:rgba(46,204,113,.09);border-radius:10px}
     @media(max-width:560px){.manual-grid{grid-template-columns:1fr}.manual-grid .full{grid-column:auto}}
   </style>
-</head>
+<link rel="stylesheet" href="/merchandising.css?v=1"></head>
 <body>
   <div id="login" class="container" style="max-width:380px;padding-top:70px">
     <h2 style="margin-bottom:16px">SOLIX Admin</h2>
@@ -99,7 +99,7 @@
         <button class="tab" data-tab="charts">Size charts</button>
         <button class="tab" data-tab="coupons">Coupons</button>
         <button class="tab" data-tab="offer">Offers</button>
-        <button class="tab" data-tab="banner">Banner</button>
+        <button class="tab" data-tab="merch">Storefront</button><button class="tab" data-tab="banner">Banner</button>
         <button class="tab" data-tab="layout">Website layout</button>
         <button class="tab" data-tab="combo">Combo offers</button>
         <button class="tab" data-tab="store">Store status</button>
@@ -176,7 +176,7 @@
         <div class="hint">An offer shows its products with a countdown on the home page. Set the offer price and the original price on each product (or with the bulk price tool). When the time ends, the offer disappears by itself, but the prices stay until you change them back.</div>
       </section>
 
-      <section id="tab-banner" class="hidden">
+      <section id="tab-merch" class="hidden"></section><section id="tab-banner" class="hidden">
         <div class="field" style="margin-top:0">
           <label>Add picture(s) for the top of the home page</label>
           <input type="file" id="b-files" accept="image/*" multiple>
@@ -479,7 +479,7 @@
   <script src="/links.js?v=1"></script>
   <script src="config.js"></script>
   <script src="receipt.js?v=2"></script>
-  <script src="admin.js?v=rows5"></script>
+  <script src="/collections.js?v=1"></script><script src="/merchandising.js?v=1"></script><script src="admin.js?v=merch1"></script>
   <script src="layout.js?v=shelf8"></script>
 </body>
 </html>
