@@ -390,16 +390,7 @@ function toggleSizes() {
 }
 ["f-has", "f-stock", ...SIZES.map(s => "st-" + s)].forEach(id => { $(id).oninput = toggleSizes; $(id).onchange = toggleSizes; });
 
-let rackPhoto=null, rackDirty=false, rackSession=0;
 function openForm(p) {
-  const session=++rackSession;
-  rackPhoto=null; rackDirty=false;
-  if(p) db.from("settings").select("value").eq("key","rack_photo_"+p.id).maybeSingle().then(({data,error})=>{
-    if(session!==rackSession||rackDirty)return;
-    if(error){toast("Rack photo could not be loaded");return}
-    rackPhoto=imgs.find(im=>im.url===data?.value)||null;
-    renderImgs();
-  });
   editingId = p ? p.id : null;
   removed = [];
   $("m-title").textContent = p ? "Edit product" : "Add product";
@@ -434,7 +425,6 @@ function renderImgs() {
     <div class="img-item">
       <img src="${esc(im.url)}" alt="">
       <button type="button" class="mini ${i === 0 ? "on" : ""}" data-i="${i}" data-a="main">${i === 0 ? "Main" : "Make main"}</button>
-      <button type="button" class="mini ${rackPhoto===im?"on":""}" data-i="${i}" data-a="rack" aria-pressed="${rackPhoto===im}">${rackPhoto===im?"Rack ✓ · Reset":"Use on rack"}</button>
       <button type="button" class="mini danger" data-i="${i}" data-a="rm">Remove</button>
     </div>`).join("");
 }
@@ -442,8 +432,6 @@ $("img-list").onclick = e => {
   const b = e.target.closest("button[data-a]");
   if (!b) return;
   const i = Number(b.dataset.i);
-  if (b.dataset.a === "rack") {rackDirty=true;rackPhoto=rackPhoto===imgs[i]?null:imgs[i];}
-  if (b.dataset.a === "rm" && rackPhoto===imgs[i]) {rackPhoto=null;rackDirty=true;}
   if (b.dataset.a === "main") imgs.unshift(imgs.splice(i, 1)[0]);
   if (b.dataset.a === "rm") { const r = imgs.splice(i, 1)[0]; if (r.id) removed.push(r); }
   renderImgs();
@@ -545,22 +533,10 @@ $("m-save").onclick = async () => {
           ins = await db.from("product_images").insert({ product_id: pid, url, position: i });
         }
         if (ins.error) throw ins.error;
-        im.savedUrl=url;
       }
     }
 
-    let rackError=false;
-    if(rackDirty){
-      const key="rack_photo_"+pid;
-      try {
-        const value=rackPhoto?.savedUrl||rackPhoto?.url;
-        const result=value?await db.from("settings").upsert({key,value},{onConflict:"key"}).select("key").single()
-          :await db.from("settings").delete().eq("key",key);
-        rackError=!!result.error;
-      }catch{rackError=true}
-    }
-    if(rackError)toast("Product saved. Rack photo was not updated. Reopen to retry.");
-    else toast("Saved", true);
+    toast("Saved", true);
     $("modal").classList.add("hidden");
     loadProducts();
   } catch (err) {
