@@ -1,27 +1,32 @@
-/* Search grows horizontally within the header, never into a second row. */
-body .site-header.search-enabled{flex-wrap:nowrap;justify-content:flex-start;gap:12px;overflow:visible}
+/* A fixed search slot spans the space between the logo and header actions.
+   Only the pill expands, anchored to its right edge, so the other icons never move. */
+body .site-header.search-enabled{flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:14px;padding:14px 5%;overflow:visible}
 body .site-header.search-enabled .logo{width:90px;min-width:90px;max-width:90px;height:90px;flex:0 0 90px}
-.site-header.search-enabled .search-inline{position:relative;display:flex;align-items:center;justify-content:flex-end;flex:0 1 auto;min-width:44px;width:44px;height:44px;margin-left:auto;border:1px solid #ffffff26;border-radius:99px;background:transparent;transition:width .26s ease,background .2s,border-color .2s;z-index:41}
-.site-header.search-enabled .search-inline.is-open{width:340px;background:#1e201f;border-color:#ffffff4d}
-.site-header.search-enabled .search-expand{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer;padding:0}
+.site-header.search-enabled .search-slot{position:relative;flex:1 1 0;min-width:44px;height:44px;margin-left:10px;align-self:center;z-index:41}
+.site-header.search-enabled .search-inline{position:absolute;right:0;top:0;display:block;width:44px;height:44px;border:1px solid #ffffff26;border-radius:99px;background:transparent;transition:width .38s cubic-bezier(.22,.78,.22,1),background-color .24s ease,border-color .24s ease}
+.site-header.search-enabled .search-inline.is-open{width:100%;background:#1e201f;border-color:#ffffff4d}
+.site-header.search-enabled .search-expand{position:absolute;right:0;top:0;display:grid;place-items:center;box-sizing:border-box;width:42px;min-width:42px;height:42px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer;font:inherit;line-height:1;appearance:none;transform:none}
+.site-header.search-enabled .search-expand svg,.site-header.search-enabled .search-clear svg{display:block;flex:none;margin:0;padding:0;transform:none}
 .site-header.search-enabled .search-expand:hover,.site-header.search-enabled .search-expand:focus-visible,.site-header.search-enabled .search-expand.search-active{color:#eaca80}
 .site-header.search-enabled .wish-link,.site-header.search-enabled .cart-link{margin-left:0;flex-shrink:0}
-.site-header.search-enabled .head-search{position:relative;inset:auto;transform:none;width:auto;max-width:none;flex:1 1 0;min-width:0;order:0;margin:0;padding:0;border:0;background:none;box-shadow:none;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s ease}
-.site-header.search-enabled .search-inline.is-open .head-search{visibility:visible;opacity:1;pointer-events:auto}
-.site-header.search-enabled .head-search input{display:block;width:100%;height:42px;min-width:0;padding:0 32px 0 16px;border:0;border-radius:99px;background:transparent!important;box-shadow:none;font-size:16px;color:inherit;outline:none}
+.site-header.search-enabled .head-search{position:absolute;top:0;bottom:0;left:0;right:42px;transform:none;width:auto;max-width:none;min-width:0;order:0;margin:0;padding:0;border:0;background:none;box-shadow:none;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .12s ease}
+.site-header.search-enabled .search-inline.is-open .head-search{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .20s ease .12s}
+.site-header.search-enabled .head-search input{display:block;width:100%;height:42px;min-width:0;margin:0;padding:0 34px 0 18px;border:0;border-radius:99px;background:transparent!important;box-shadow:none;font:inherit;font-size:16px;line-height:normal;color:inherit;outline:none}
 .site-header.search-enabled .head-search input::-webkit-search-cancel-button{display:none}
-.site-header.search-enabled .search-clear{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;border:0;background:transparent;color:#bfc1bd;border-radius:50%;padding:0}
+.site-header.search-enabled .search-clear{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;min-width:28px;height:28px;margin:0;padding:0;border:0;background:transparent;color:#bfc1bd;border-radius:50%;line-height:1;appearance:none}
 .site-header.search-enabled .search-clear:hover,.site-header.search-enabled .search-clear:focus-visible{background:#ffffff18;color:#fff}
 .site-header.search-enabled .search-inline:focus-within{border-color:#eaca80}
 .site-header.search-enabled #suggest{top:calc(100% + 10px);left:0;right:-42px;min-width:0}
 @media(max-width:710px){
 body .site-header.search-enabled{gap:6px;padding:8px 4%}
 body .site-header.search-enabled .logo{width:68px;min-width:68px;max-width:68px;height:68px;flex-basis:68px}
-.site-header.search-enabled .search-inline{height:40px;min-width:40px;width:40px}
-.site-header.search-enabled .search-expand{width:38px;height:38px;flex-basis:38px}
+.site-header.search-enabled .search-slot{min-width:40px;height:40px;margin-left:0}
+.site-header.search-enabled .search-inline{height:40px;width:40px}
+.site-header.search-enabled .search-expand{width:38px;min-width:38px;height:38px}
+.site-header.search-enabled .head-search{right:38px}
 .site-header.search-enabled .head-search input{height:38px;padding-left:12px;font-size:16px}
 .site-header.search-enabled.search-open .wish-link,.site-header.search-enabled.search-open .cart-link,.site-header.search-enabled.search-open .customer-menu{display:none}
-.site-header.search-enabled .search-inline.is-open{width:340px;flex:1 1 340px;max-width:100%}
+.site-header.search-enabled .search-inline.is-open{width:100%}
 .site-header.search-enabled #suggest{right:-38px}
 }
-@media(prefers-reduced-motion:reduce){.site-header.search-enabled .search-inline,.site-header.search-enabled .head-search{transition:none}}
+@media(prefers-reduced-motion:reduce){.site-header.search-enabled .search-inline,.site-header.search-enabled .head-search{transition:none!important}}

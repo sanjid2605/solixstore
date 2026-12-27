@@ -5,8 +5,10 @@
   const isShop=!!field;
   if(!field){field=document.createElement("div");field.className="head-search";field.innerHTML='<input type="search" autocomplete="off" enterkeyhint="search">';}
   const input=field.querySelector("input");
-  const icon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/></svg>';
+  const icon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 4.8 4.8"/></svg>';
   const cross='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  const slot=document.createElement("div");
+  slot.className="search-slot";
   const wrapper=document.createElement("div");
   wrapper.className="search-inline";
   const action=document.createElement("button");
@@ -23,7 +25,8 @@
   clear.setAttribute("aria-label","Close search");
   field.append(clear);
   wrapper.append(field,action);
-  header.querySelector(".cart-link")?.before(wrapper);
+  slot.append(wrapper);
+  header.querySelector(".cart-link")?.before(slot);
   header.classList.add("search-enabled");
   let open=false,hovering=false,restoringFocus=false;
   function updateClear(){
