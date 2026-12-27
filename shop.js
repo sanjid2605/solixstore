@@ -31,9 +31,10 @@ function dbg(m) {
   b.textContent += m + "\n";
 }
 
-const comboCards=import("./pair.js?v=shelf8").then(m=>m.catalog()).catch(()=>[]);
+let automaticRules=[],offerUI;
+const comboReady=import("./offer-ui.js?v=auto11").then(async m=>{offerUI=m;automaticRules=await m.loadOffers(db);}).catch(()=>{});
 function cardHtml(p, forceOffer) {
-  if(p.comboCard)return p.comboCard;
+
   const out = p.is_stock_out || Number(p.total_stock) <= 0;
   const old = p.original_price && Number(p.original_price) > Number(p.price)
     ? `<span class="old">${money(p.original_price)}</span>` : "";
@@ -47,7 +48,7 @@ function cardHtml(p, forceOffer) {
       ${tg ? `<span class="tag-badge${forceOffer ? " tag-offer" : ""}">${tg}</span>` : ""}
       <div class="card-body">
         <div class="card-name">${esc(p.name)}</div>
-        <div class="card-price">${money(p.price)}${old}</div>
+        <div class="card-price">${money(p.price)}${old}</div>${!out&&offerUI?offerUI.badge(automaticRules,p):""}
       </div>
     </a>${Boutique.fav(p.id)}${!out&&collection&&Boutique.flags.quick?'<button class="fast" aria-label="Quick add" type="button">+</button>':''}</article>`;
 }
@@ -98,9 +99,8 @@ async function loadProducts() {
   let res = await build(true);
   if (res.error && /is_new/.test(res.error.message || "")) res = await build(false);
   const { data, count, error } = res;
-  const promos=await comboCards;
+  await comboReady;
   if (my !== reqId) return;
-  if(data && page===1)data.unshift(...promos.filter(p=>!q||p.name.toLowerCase().includes(q.toLowerCase())));
 
   if (error) {
     dbg("products error: " + error.message);
@@ -176,11 +176,7 @@ async function loadSections() {
     const [f, t, n] = await Promise.all([get("featured"), get("top"), get("new")]);
     [f, t, n].forEach(r => { if (r.error) dbg("sections error: " + r.error.message); });
     const fi = f.data || [], ti = t.data || [], ni = n.data || [];
-    for(const p of await comboCards){
-      if(p.tags.includes("new"))ni.unshift(p);
-      if(p.tags.includes("top"))ti.unshift(p);
-      if(p.tags.includes("featured"))fi.unshift(p);
-    }
+    await comboReady;
     dbg("featured " + fi.length + ", top " + ti.length + ", new " + ni.length);
 
     sectionSlots[0].innerHTML = fi.length ? sectionHtml("Featured", "featured", fi) : "";
@@ -304,6 +300,7 @@ async function loadOffers() {
     const items = p.data || [];
     dbg("offer products: " + items.length);
 
+    await comboReady;
     const html = cs.map(o => {
       const mine = items.filter(i => i.offer_id === o.id);
       return mine.length ? offerHtml(o, mine) : "";
@@ -335,13 +332,13 @@ document.getElementById("search").addEventListener("input", e => {
 startCollection();
 loadOffers();
 
-var collection,savedMode,groups,selection,ordering,promotions;
+var collection,savedMode,groups,selection,ordering;
 async function startCollection(){
  const {by,link,photo}=Boutique;
  try{
-  const [config,products,offers]=await Promise.all([Boutique.ready,Collections.catalog(),comboCards]);
+  const [config,products]=await Promise.all([Boutique.ready,Collections.catalog(),comboReady]);
   const f=config.features;
-  promotions=offers;selection='';ordering='';
+  selection='';ordering='';
   const available=p=>!p.is_stock_out&&p.total_stock>0;
   collection=products.map(p=>({...p,group:config.groups[p.id]||Collections.category(p)})).sort((a,b)=>Number(available(b))-Number(available(a))||Number(b.is_new)-Number(a.is_new));
   groups=[...new Set(collection.map(p=>p.group))];
@@ -432,7 +429,7 @@ function matchesQuery(p){return (p.name+' '+(p.group||'')).toLowerCase().include
 function drawCollection(){
  let list=collection.filter(p=>matchesQuery(p)&&(!selection||selection===p.group)&&(!savedMode||Boutique.saved.includes(p.id)));
  if(ordering)list.sort((a,b)=>ordering==='name'?a.name.localeCompare(b.name):(ordering==='low'?1:-1)*(a.price-b.price));
- if(!savedMode&&!selection&&!ordering)list.unshift(...promotions.filter(matchesQuery));
+
  const f=Boutique.flags;
  document.getElementById('refine').innerHTML=`<div class="chips">${['',...(f.filters?groups:[])].map(g=>`<button class="${!savedMode&&selection===g?'chosen':''}" data-category="${esc(g)}">${esc(g||'All')}</button>`).join('')}${f.favorites?`<button data-saved class="${savedMode?'chosen':''}">Saved</button>`:''}</div>
  ${f.filters?'<select aria-label="Sort products"><option value="">Featured</option><option value="low">Price ↑</option><option value="high">Price ↓</option><option value="name">Name A–Z</option></select>':''}`;

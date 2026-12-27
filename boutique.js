@@ -113,7 +113,7 @@ const Boutique=(()=>{
   if(!items.length){empty();return}
   show(top('Your cart')+'<p>Checking prices and availability…</p>');
   try{
-   const [products,combo]=await Promise.all([stock(items.map(i=>i.id)),import('./combo.js?v=basket9')]);
+   const [products,combo]=await Promise.all([stock(items.map(i=>i.id)),import('./combo.js?v=auto11')]);
    const rules=await combo.readCombo(db);
    if(token!==turn||!dialog.open)return;
    if(JSON.stringify(items)!==JSON.stringify(Cart.get()))return drawer();

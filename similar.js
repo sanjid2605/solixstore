@@ -1,4 +1,4 @@
-function simCard(p) {
+function simCard(p,badge="") {
   const out = p.is_stock_out || Number(p.total_stock) <= 0;
   const old = p.original_price && Number(p.original_price) > Number(p.price)
     ? `<span class="old">${money(p.original_price)}</span>` : "";
@@ -8,7 +8,7 @@ function simCard(p) {
       ${out ? `<span class="badge-out">Stock Out</span>` : ""}
       <div class="card-body">
         <div class="card-name">${esc(p.name)}</div>
-        <div class="card-price">${money(p.price)}${old}</div>
+        <div class="card-price">${money(p.price)}${old}</div>${out?"":badge}
       </div>
     </a>`;
 }
@@ -57,7 +57,9 @@ async function showSimilar(seeds,currentId,getOffers){
       box.hidden=true;return;
     }
     body.className="related-body grid";
-    body.innerHTML=picks.map(({item})=>item.comboCard||simCard(item)).join("");
+    let ui,rules=[];
+    try{ui=await import("./offer-ui.js?v=auto11");rules=await ui.loadOffers(db);}catch{}
+    body.innerHTML=picks.map(({item})=>simCard(item,ui?.badge(rules,item)||"")).join("");
   }catch{
     body.innerHTML='Could not load similar products. <button type="button" class="btn btn-ghost">Retry</button>';
     body.querySelector("button").onclick=()=>showSimilar(seeds,currentId,getOffers);

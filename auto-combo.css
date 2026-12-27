@@ -1,0 +1,6 @@
+.auto-combo-badge{display:inline-block;margin-top:7px;padding:5px 9px;border-radius:8px;background:#ffda68;color:#211b0e;font-size:12px;font-weight:750;line-height:1.2;max-width:100%}
+.auto-combo-detail{border:1px solid #c7a84c;background:#2b261b;color:#fff;padding:13px;border-radius:12px;display:grid;gap:7px;margin:14px 0}
+.auto-combo-detail strong{font-size:18px;color:#ffda68}.auto-combo-detail span{font-size:13px;color:#eee4c9}.auto-combo-detail>button{background:transparent;color:#ffda68;text-align:left;text-decoration:underline;padding:0;font-size:13px}
+.auto-combo-dialog{margin:auto;max-width:min(480px,92vw);max-height:80vh;overflow:auto;background:#17171f;color:white;border:1px solid #656052;border-radius:15px;padding:20px}
+.auto-combo-dialog::backdrop{background:#000b}.auto-combo-dialog ul{padding-left:20px;margin:14px 0;line-height:1.65}.auto-combo-dialog li+li{margin-top:8px}
+.combo-progress{padding:12px;margin:14px 0;border:1px solid #bda050;background:#29251b;color:#ffe3a2;border-radius:10px;font-size:14px}

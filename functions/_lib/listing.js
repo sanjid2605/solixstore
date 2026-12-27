@@ -21,6 +21,7 @@ async function listing(env,kind,code){
 }
 export async function renderListing({request,params,env},kind){
   const url=new URL(request.url);
+  if(kind==="combo")return Response.redirect(new URL("/#all-title",url),302);
   const code=String(params.slug).match(/-([a-f0-9]{8})$/)?.[1];
   const target=new URL("/"+kind,url);
   const missing=()=>new Response('Product unavailable. <a href="/">Shop SOLIX</a>',{status:404,headers:{"content-type":"text/html;charset=utf-8","cache-control":"no-store"}});

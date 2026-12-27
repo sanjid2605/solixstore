@@ -1,18 +1,18 @@
 let comboTools, comboRule, pricing;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=basket9");
+    comboTools = await import("./combo.js?v=auto11");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }
 const root = document.getElementById("checkout");
-const offerId = new URLSearchParams(location.search).get("combo");
-let items = offerId ? JSON.parse(sessionStorage.getItem("pair:"+offerId) || "[]") : Cart.get();
+const offerId = null;
+let items = Cart.get();
 let charge = null;
 let codPct = 0;
 let appliedCoupon = null;
 
-if (offerId && !items.length) location.replace("/combo?id="+encodeURIComponent(offerId));
+
 if (!items.length) {
   root.innerHTML = `<p class="empty">Your cart is empty.<br><br><a class="btn btn-primary" style="display:inline-block;padding:12px 24px" href="index.html">Shop now</a></p>`;
 } else {
@@ -20,10 +20,6 @@ prepareOffer().then(() => {
   if(!comboTools||!comboRule){root.innerHTML='<p class="empty">Could not check offers. <a href="/cart">Return to cart</a></p>';return;}
   pricing=comboTools.cartPricing(comboRule,items,offerId);
   const discount=pricing.discount;
-  if (offerId && (!discount || discount !== Number(sessionStorage.getItem("saving:"+offerId)))) {
-    location.replace("/combo?id="+encodeURIComponent(offerId));
-    return;
-  }
   if (discount) appliedCoupon = {subtotal:subtotal(),discount,combo:true};
   init();
   if (discount) {
@@ -193,8 +189,7 @@ function init() {
           items: items.map(i => ({ id: i.id, size: i.size || "", qty: i.qty }))
         })
       });
-      if (offerId) sessionStorage.removeItem("pair:"+offerId);
-      else localStorage.removeItem(Cart.key);
+      localStorage.removeItem(Cart.key);
       track("purchase", { value: res.total, items: items.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })) });
       updateCartCount();
       root.innerHTML = `
@@ -216,7 +211,7 @@ function init() {
       showToast(e.message);
       btn.disabled = false; btn.textContent = "Place Order";
       $("coupon-apply").disabled = false; $("coupon-remove").disabled = false;
-      if (/stock|available|combo changed/i.test(e.message)) setTimeout(() => { location.href = offerId ? "/combo?id="+encodeURIComponent(offerId) : "cart.html"; }, 2500);
+      if (/stock|available|combo changed/i.test(e.message)) setTimeout(() => { location.href = "cart.html"; }, 2500);
     }
   };
 }

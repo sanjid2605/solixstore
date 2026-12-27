@@ -1,7 +1,7 @@
 let comboTools, comboRule;
 async function prepareOffer() {
   try {
-    comboTools = await import("./combo.js?v=basket9");
+    comboTools = await import("./combo.js?v=auto11");
     comboRule = await comboTools.readCombo(db);
   } catch { comboRule = null; }
 }
@@ -28,7 +28,7 @@ async function loadCart() {
   items = items.map(i => {
     const p = prod[i.id];
     if (!p) return null;
-    const max = p.is_stock_out ? 0 : (p.has_sizes ? (sizeStock[i.id + "|" + i.size] || 0) : p.stock);
+    const max = p.is_stock_out ? 0 : Math.min(20,p.has_sizes ? (sizeStock[i.id + "|" + i.size] || 0) : p.stock);
     if (max <= 0) return null;
     return { ...i, name: p.name, price: Number(p.price), max, qty: Math.min(i.qty, max) };
   }).filter(Boolean);
@@ -46,7 +46,7 @@ function render() {
   const total = items.reduce((n, i) => n + i.price * i.qty, 0);
 
   if(!comboTools||!comboRule){root.innerHTML='<p class="empty">Could not check offers. <a href="/cart">Retry</a></p>';return;}
-  const {discount,groups,rows}=comboTools.cartPricing(comboRule,items);
+  const {discount,groups,rows,progress}=comboTools.cartPricing(comboRule,items);
   function labels(row){
     return row.groups.map(({group:g,qty})=>`<span class="deal-label">Combo #${g.number} · ${qty} × −${money(g.off)}</span>`).join("")+
       (row.remaining?`<span class="plain-label">Regular price × ${row.remaining}</span>`:"");
@@ -69,6 +69,7 @@ function render() {
         <button class="remove" data-act="remove" data-i="${idx}">Remove</button>
       </div>
     </div>`).join("") + `
+    ${progress?`<div class="combo-progress">${discount&&progress.next===2?"Every eligible pair receives the automatic combo discount.": "Add "+progress.next+" more eligible item"+(progress.next===1?"":"s")+" to "+(discount?"unlock another pair":"unlock your combo discount")+"."} <a href="/" style="text-decoration:underline">Continue shopping</a></div>`:""}
     <div class="cart-total"><span>Subtotal</span><span>${money(total)}</span></div>
     ${discount ? `<div class="discount-list">${groups.map(g=>`<div><span>Combo #${g.number} · ${esc(g.name)} · ${g.pairs} pair${g.pairs>1?"s":""}</span><strong>−${money(2*g.pairs*g.off)}</strong></div>`).join("")}</div>
     <div class="cart-total"><span>Total discount</span><span>−${money(discount)}</span></div>

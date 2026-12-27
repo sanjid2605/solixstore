@@ -1,4 +1,5 @@
 import { sb, json } from '../_lib/pathao.js';
+import { serverSavings } from '../../combo.js';
 import { couponDiscount } from '../_lib/coupons.js';
 
 export async function onRequestPost({ request, env }) {
@@ -13,6 +14,7 @@ export async function onRequestPost({ request, env }) {
     const prices = new Map(result.data.filter(p => !p.is_stock_out).map(p => [p.id, Number(p.price)]));
     if (ids.some(id => !prices.has(id))) return json({ error: 'Some products are no longer available.' }, 409);
     const lines = items.map(i => ({ ...i, price: prices.get(i.id) }));
+    if(await serverSavings(sb,env,lines))return json({error:"Combo discount already applies. Coupons cannot be combined."},409);
     const coupon = await couponDiscount(env, body.code, lines);
     return json({ ...coupon, subtotal: lines.reduce((sum, i) => sum + Math.round(i.price * 100) * i.qty, 0) / 100 });
   } catch (error) { return json({ error: error.message || 'Could not apply coupon.' }, 400); }

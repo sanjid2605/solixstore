@@ -38,9 +38,10 @@ async function load() {
     if (c.data && Array.isArray(c.data.entries) && c.data.entries.length) chart = c.data;
   }
   render();
-  Boutique.product(P,images);
+  try{Boutique.product(P,images);}catch(e){console.warn("Product enhancements unavailable",e);}
   track("view_item", { value: P.price, items: [{ id: P.id, name: P.name, price: Number(P.price), qty: 1 }] });
-  showSimilar([P],P.id,async()=>(await import("./pair.js?v=related10")).catalog());
+  showSimilar([P],P.id,async()=>[]);
+  try{const ui=await import("./offer-ui.js?v=auto11");ui.attachDetail(root,await ui.loadOffers(db),P);}catch(e){console.warn("Offer unavailable",e);}
 }
 
 function render() {
