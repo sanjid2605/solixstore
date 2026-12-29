@@ -1,4 +1,5 @@
 import { pathao, json, sb } from "../_lib/pathao.js";
+import { persistPathao } from "../_lib/pathao-sync.js";
 
 const FRONTEND = "https://solix-reconcile-ledger.richhorse8192.chatgpt.site";
 const HOSTS = new Set(["solixbd.me","www.solixbd.me","solixstore.pages.dev"]);
@@ -34,7 +35,7 @@ export async function onRequestPost({request,env}) {
   const ids=[...new Set(raw.map(x=>x.toLowerCase()))];
   // Never accept an arbitrary consignment supplied by a browser: read IDs from the existing SOLIX database.
   let list;
-  try { list=await sb(env,`/rest/v1/orders?id=in.(${ids.join(",")})&select=id,pathao_consignment_id,delivery_method`); }
+  try { list=await sb(env,`/rest/v1/orders?id=in.(${ids.join(",")})&select=id,pathao_consignment_id,delivery_method,pathao_status`); }
   catch {return reply({error:"Could not read website order references"},502);}
   if(!list.ok||!Array.isArray(list.data))return reply({error:"Could not read website order references"},502);
   const byId=new Map(list.data.map(x=>[String(x.id).toLowerCase(),x]));
@@ -58,6 +59,7 @@ export async function onRequestPost({request,env}) {
             const value=d[field];
             if((typeof value==="number"||typeof value==="string"&&/^-?\d+(?:\.\d+)?$/.test(value.trim()))&&Number.isFinite(Number(value)))financial[key]=Number(value);
           }
+          if(!await persistPathao(env,order,status.slice(0,120)))failures.push({orderId,reason:"Verified status could not be saved to website"});
           records.push({consignment_id:cid,merchant_order_id:orderId,status:status.slice(0,120),updated_at:String(d.updated_at||"").slice(0,40),invoice_id:d.invoice_id==null?null:String(d.invoice_id).slice(0,80),checked_at:new Date().toISOString(),financial});
         }
       }

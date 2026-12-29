@@ -101,7 +101,9 @@ function showApp() {
       beep(); toast("New order received!", true);
       loadOrders();
     })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, () => loadOrders())
     .subscribe();
+  setInterval(()=>{if(!document.hidden && $("app")&&!$("app").classList.contains("hidden"))loadOrders()},60000);
 }
 
 const storeSwitch = $("store-closed");
@@ -769,7 +771,7 @@ async function loadOrders() {
       <div class="total-line">Subtotal ${money(o.subtotal)}${Number(o.discount_amount) ? " − " + (o.coupon_code ? "Coupon " + esc(o.coupon_code) : "Discount") + " " + money(o.discount_amount) : ""} + Delivery ${money(o.delivery_charge)}${Number(o.cod_fee) ? " + COD fee " + money(o.cod_fee) : ""} = ${money(o.total)}</div>
       <div class="muted">Delivery: ${esc(o.delivery_method === "self_delivery" ? "Self / nearby delivery" : "Pathao")} · Pathao: ${esc(o.pathao_consignment_id || "not created")} ${o.pathao_status ? "(" + esc(o.pathao_status) + ")" : ""}</div>
       <div style="margin-top:8px">
-        <span class="muted">Status: ${esc(o.status)}</span>
+        <span class="muted">Order record: ${esc(o.status)} · Fulfillment: <b>${esc(o.delivery_method === "self_delivery" && o.order_source === "messenger" && o.status !== "cancelled" ? "Delivered" : (o.pathao_status&&o.pathao_status!=="created"?o.pathao_status.replace(/^order\\./,"").replace(/[_-]/g," "):o.status==="cancelled"?"Cancelled":"Order received"))}</b></span>
         ${o.status === "new" ? `<button class="mini" data-oid="${o.id}" data-act="seen">Mark as seen</button>` : ""}
         ${o.status !== "cancelled" ? `<button class="mini danger" data-oid="${o.id}" data-act="cancel">Mark cancelled</button>` : ""}
         <button class="mini" data-receipt="${o.id}" data-phone="${esc(o.phone)}">PDF receipt</button>
