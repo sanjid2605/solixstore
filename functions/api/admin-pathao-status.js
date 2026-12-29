@@ -50,7 +50,16 @@ export async function onRequestPost({request,env}) {
         const status=String(d?.order_status_slug||d?.order_status||"").trim();
         if(!d||!status||String(d.consignment_id||"").toLowerCase()!==cid.toLowerCase()||(d.merchant_order_id&&String(d.merchant_order_id).toLowerCase()!==orderId)){
           failures.push({orderId,reason:"Pathao response did not match the linked SOLIX order"});
-        }else records.push({consignment_id:cid,merchant_order_id:orderId,status:status.slice(0,120),updated_at:String(d.updated_at||"").slice(0,40),invoice_id:d.invoice_id==null?null:String(d.invoice_id).slice(0,80),checked_at:new Date().toISOString()});
+        }else {
+          // Some merchant responses include financial fields; never infer them from an invoice ID or quoted collectible amount.
+          const financial={};
+          const names={collected:"collected_amount",delivery:"delivery_fee",cod:"cod_fee",returnFee:"return_fee",exchangeFee:"exchange_fee",other:"other_fee",expected:"net_settlement"};
+          for(const [key,field] of Object.entries(names)){
+            const value=d[field];
+            if((typeof value==="number"||typeof value==="string"&&/^-?\d+(?:\.\d+)?$/.test(value.trim()))&&Number.isFinite(Number(value)))financial[key]=Number(value);
+          }
+          records.push({consignment_id:cid,merchant_order_id:orderId,status:status.slice(0,120),updated_at:String(d.updated_at||"").slice(0,40),invoice_id:d.invoice_id==null?null:String(d.invoice_id).slice(0,80),checked_at:new Date().toISOString(),financial});
+        }
       }
     }catch{failures.push({orderId,reason:"Pathao request failed; retry later"});}
     // Spread reads out to avoid hammering the existing merchant integration.
